@@ -1,0 +1,136 @@
+using UnityEngine;
+
+public sealed class SurvivalDisplay : MonoBehaviour
+{
+    VikingSurvival stats;
+    ExplorerMotor motor;
+    GUIStyle text,number,center;
+    Texture2D[] icons;
+    static readonly Color Red = new Color32(255,104,97,255);
+    static readonly Color Amber = new Color32(255,194,88,255);
+    static readonly Color Blue = new Color32(105,211,255,255);
+    static readonly Color Panel = new Color32(16,25,34,237);
+    static readonly Color Track = new Color32(64,77,85,255);
+
+    static Texture2D Icon(string pattern)
+    {
+        var rows=pattern.Split('/');
+        var tex=new Texture2D(13,13,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
+        for(int y=0;y<13;y++)
+            for(int x=0;x<13;x++)
+                tex.SetPixel(x,12-y,rows[y][x]=='#'?Color.white:Color.clear);
+        tex.Apply(false,true);
+        return tex;
+    }
+
+    void Awake()
+    {
+        stats=GetComponent<VikingSurvival>();
+        motor=GetComponent<ExplorerMotor>();
+        icons=new[]{
+            Icon("............./..###...###../.#####.#####./#############/#############/#############/.###########./..#########../...#######.../....#####..../.....###...../......#....../............."),
+            Icon("............./.......####../......######./.....#######./....########./....########./....#######../....######.../.....###...../...##......../.###........./.####......../...##........"),
+            Icon(".....###...../....#...#..../....#...#.##./....#.#.#..../....#.#.#.##./....#.#.#..../....#.#.#..../...##.#.##.../...#.###.#.../...#.###.#.../...#.....#.../....#####..../.............")
+        };
+    }
+
+    void OnDestroy()
+    {
+        if (icons!=null) foreach(var icon in icons) Destroy(icon);
+    }
+
+    static void Box(float x,float y,float w,float h,Color color,float radius=4)
+    {
+        if (w>0) GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
+    }
+    static void Label(Rect rect,string value,GUIStyle style,Color tint)
+    {
+        style.normal.textColor=tint;
+        GUI.Label(rect,value,style);
+    }
+    void Row(int id,string title,string value,float fill,Color tint)
+    {
+        float y=26+43*id;
+        GUI.color=tint;
+        GUI.DrawTexture(new Rect(30,y+4,24,24),icons[id]);
+        GUI.color=Color.white;
+        Label(new Rect(67,y,148,21),title,text,Color.white);
+        Label(new Rect(192,y,73,21),value,number,tint);
+        Box(68,y+25,195,6,Track,3);
+        Box(68,y+25,195*Mathf.Clamp01(fill),6,tint,3);
+    }
+
+    static float Scale => Mathf.Clamp(Mathf.Min(Screen.width/1250f,Screen.height/710f),.72f,2);
+    public bool Covers(Vector2 mouse)
+    {
+        float height = stats.Hunger>=85 && !stats.AtFire ? 232 : 194;
+        var p=new Vector2(mouse.x,Screen.height-mouse.y)/Scale;
+        return new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
+    }
+
+    void OnGUI()
+    {
+        if(Event.current.type!=EventType.Repaint) return;
+        if(text==null)
+        {
+            text=new GUIStyle(GUI.skin.label){fontSize=15,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,padding=new RectOffset()};
+            number=new GUIStyle(text){alignment=TextAnchor.MiddleRight};
+            center=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,fontSize=14};
+        }
+        float scale=Scale;
+        var previous=GUI.matrix;
+        var tint=GUI.color;
+        GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
+        GUI.color=Color.white;
+        Box(15,15,265,141,new Color32(194,167,119,215),12);
+        Box(16,16,263,139,Panel,11);
+        Row(0,"Здоровье",Mathf.CeilToInt(stats.Health)+" / 100",stats.Health/100,Red);
+        Row(1,"Голод",Mathf.FloorToInt(stats.Hunger)+" %",stats.Hunger/100,stats.Hunger>=90?Red:Amber);
+        Row(2,"Температура",stats.Temperature.ToString("F1").Replace('.',',')+" °C",
+            Mathf.InverseLerp(VikingSurvival.Minimum,VikingSurvival.Normal,stats.Temperature),stats.AtFire?Amber:Blue);
+        string info=stats.AtFire ? (stats.CanEat ? "У костра    ·    [E] Поесть" : "У костра    ·    В тепле")
+            : stats.Chilled ? "Переохлаждение! Ищи костёр" : stats.InSnow ? "Мороз    ·    Ты замерзаешь" : "";
+        if(!stats.Dead && info.Length>0)
+        {
+            Box(15,162,265,32,Panel,8);
+            Label(new Rect(15,162,265,32),info,center,stats.AtFire?Amber:Blue);
+        }
+        if(!stats.Dead && stats.Hunger>=85 && !stats.AtFire)
+        {
+            float y=info.Length>0?200:162;
+            Box(15,y,265,32,Panel,8);
+            Label(new Rect(15,y,265,32),"Сильный голод! Еда у костра",center,Amber);
+        }
+        var bag=motor.Supplies;
+        if(bag && !stats.Dead)
+        {
+            float y=Screen.height/scale-58;
+            Box(15,y,238,43,Panel,9);
+            Box(133,y+10,1,23,Track,0);
+            Label(new Rect(15,y,118,43),"Ветки   "+bag.Twigs,center,Amber);
+            Label(new Rect(134,y,119,43),"Камни   "+bag.Stones,center,Color.white);
+            if(Time.time<bag.NoticeUntil)
+                Label(new Rect(15,y-32,238,30),bag.Notice,center,Color.white);
+            if(motor.Hovered!=null)
+            {
+                var pos=Camera.main.WorldToScreenPoint(motor.Hovered.Position);
+                float left=Mathf.Clamp(pos.x/scale-85,0,Screen.width/scale-170);
+                float top=Mathf.Max(0,(Screen.height-pos.y)/scale-61);
+                Box(left,top,170,30,Panel,7);
+                Label(new Rect(left,top,170,30),motor.Hovered.Name+"   ·   ЛКМ",center,Amber);
+            }
+        }
+        if(stats.Dead)
+        {
+            float w=Screen.width/scale,h=Screen.height/scale;
+            Box(0,0,w,h,new Color(0,0,0,.5f),0);
+            Box(w/2-155,h/2-47,310,94,Panel,12);
+            Label(new Rect(w/2-155,h/2-32,310,26),"Ты погиб",center,Red);
+            Label(new Rect(w/2-155,h/2+4,310,26),"[R] Вернуться в лагерь",center,Color.white);
+        }
+        GUI.matrix=previous;
+        GUI.color=tint;
+    }
+}
+
+

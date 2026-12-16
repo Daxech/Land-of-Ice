@@ -1,0 +1,36 @@
+# Unity caches, local settings and builds
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+/[Bb]uild/
+/[Bb]uilds/
+/[Mm]emoryCaptures/
+/[Rr]ecordings/
+/Assets/_Recovery/
+/Assets/_Recovery.meta
+
+# Editor and IDE files
+/.vs/
+/.idea/
+/.vscode/
+/.vsconfig
+/*.csproj
+/*.sln
+/*.slnx
+*.user
+*.suo
+*.blend[0-9]*
+.thumbnails/
+Thumbs.db
+.DS_Store
+
+# Local credentials and signing files
+.env
+.env.*
+*.keystore
+*.jks
+*.pfx
+*.p12
+*.pem
