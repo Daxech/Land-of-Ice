@@ -21,6 +21,7 @@ public class ExplorerMotor : MonoBehaviour
     }
 
     ValleyRoutes routes;
+    public Crafting Craft {get; private set;}
     public GroundSupplies Supplies {get; private set;}
     public GroundSupplies.Item Hovered {get; private set;}
     GroundSupplies.Item pending;
@@ -43,6 +44,7 @@ public class ExplorerMotor : MonoBehaviour
         torsoRest=body.localRotation;
         Supplies=gameObject.AddComponent<GroundSupplies>();
         Supplies.Populate(routes,body.GetComponentInChildren<MeshRenderer>().sharedMaterial.shader);
+        Craft=new Crafting(this,routes,view,hud);
         ring=new Texture2D(96,96,TextureFormat.RGBA32,false);
         for(int y=0;y<96;y++)
         for(int x=0;x<96;x++)
@@ -93,12 +95,14 @@ public class ExplorerMotor : MonoBehaviour
     void OnDisable()
     {
         Stop();
+        Craft?.Close();
         vertical=0;
         Hovered=null;
         if(body && Supplies) { body.localRotation=torsoRest; body.localPosition=rest; }
     }
     void OnDestroy()
     {
+        Craft?.Dispose();
         routes?.Dispose();
         if(ring) Destroy(ring);
     }
@@ -115,6 +119,13 @@ public class ExplorerMotor : MonoBehaviour
     }
     void Update()
     {
+        if(Craft.HandleInput())
+        {
+            Hovered=null;
+            Stop();
+            Tick(Time.deltaTime);
+            return;
+        }
         var mouse=Mouse.current;
         if(mouse!=null)
         {
@@ -185,6 +196,3 @@ public class ExplorerMotor : MonoBehaviour
         armR.localRotation=Quaternion.Euler(-46*bend,0,0)*armR.localRotation;
     }
 }
-
-
-

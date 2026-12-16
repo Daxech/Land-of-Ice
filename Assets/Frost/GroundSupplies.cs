@@ -82,6 +82,24 @@ public sealed class GroundSupplies : MonoBehaviour
         return best;
     }
 
+    public bool TrySpendTwigs(int amount)
+    {
+        if(amount<=0 || Twigs<amount) return false;
+        Twigs-=amount;
+        return true;
+    }
+
+    public bool HasItem(Vector3 center,Quaternion rotation,Vector3 half)
+    {
+        var inverse=Quaternion.Inverse(rotation);
+        foreach(var item in items)
+        {
+            var p=inverse*(item.Position-center);
+            if(Mathf.Abs(p.x)<half.x+.18f && Mathf.Abs(p.z)<half.z+.18f) return true;
+        }
+        return false;
+    }
+
     public void Collect(Item item)
     {
         if((item.Position-transform.position).sqrMagnitude>1.44f || !items.Remove(item)) return;
@@ -97,4 +115,3 @@ public sealed class GroundSupplies : MonoBehaviour
         foreach(var mat in palette.Values) Destroy(mat);
     }
 }
-

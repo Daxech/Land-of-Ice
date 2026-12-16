@@ -17,7 +17,9 @@ public sealed class VikingSurvival : MonoBehaviour
     public bool InSnow {get; private set;}
     public bool Dead => Health <= 0;
     public bool Chilled => Temperature < Freezing && !AtFire;
-    public bool CanEat => AtFire && Hunger >= 1 && !Dead;
+    public readonly System.Collections.Generic.List<Transform> fires = new();
+    public bool InCamp {get; private set;}
+    public bool CanEat => InCamp && Hunger >= 1 && !Dead;
 
     ExplorerMotor motor;
     Vector3 spawn;
@@ -45,7 +47,10 @@ public sealed class VikingSurvival : MonoBehaviour
     {
         if (Dead || dt <= 0) return;
         Vector3 p = transform.position;
-        AtFire = hearth && (hearth.position-p).sqrMagnitude <= warmthRadius*warmthRadius;
+        InCamp = hearth && (hearth.position-p).sqrMagnitude <= warmthRadius*warmthRadius;
+        AtFire = InCamp;
+        foreach(var fire in fires)
+            if(fire && (fire.position-p).sqrMagnitude <= warmthRadius*warmthRadius) { AtFire=true; break; }
         InSnow = NorthWeather.SnowDepth(p) >= 0;
         Hunger = Mathf.Min(100,Hunger + dt*hungerPerSecond);
         if (eat && CanEat) Hunger = 0;
@@ -73,4 +78,3 @@ public sealed class VikingSurvival : MonoBehaviour
         Advance(.001f,false);
     }
 }
-

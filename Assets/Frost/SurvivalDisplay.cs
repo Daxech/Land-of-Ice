@@ -60,10 +60,10 @@ public sealed class SurvivalDisplay : MonoBehaviour
         Box(68,y+25,195*Mathf.Clamp01(fill),6,tint,3);
     }
 
-    static float Scale => Mathf.Clamp(Mathf.Min(Screen.width/1250f,Screen.height/710f),.72f,2);
+    public static float Scale => Mathf.Clamp(Mathf.Min(Screen.width/1250f,Screen.height/710f),.72f,2);
     public bool Covers(Vector2 mouse)
     {
-        float height = stats.Hunger>=85 && !stats.AtFire ? 232 : 194;
+        float height = stats.Hunger>=85 && !stats.InCamp ? 232 : 194;
         var p=new Vector2(mouse.x,Screen.height-mouse.y)/Scale;
         return new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
     }
@@ -95,11 +95,11 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Box(15,162,265,32,Panel,8);
             Label(new Rect(15,162,265,32),info,center,stats.AtFire?Amber:Blue);
         }
-        if(!stats.Dead && stats.Hunger>=85 && !stats.AtFire)
+        if(!stats.Dead && stats.Hunger>=85 && !stats.InCamp)
         {
             float y=info.Length>0?200:162;
             Box(15,y,265,32,Panel,8);
-            Label(new Rect(15,y,265,32),"Сильный голод! Еда у костра",center,Amber);
+            Label(new Rect(15,y,265,32),"Сильный голод! Еда в лагере",center,Amber);
         }
         var bag=motor.Supplies;
         if(bag && !stats.Dead)
@@ -120,6 +120,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
                 Label(new Rect(left,top,170,30),motor.Hovered.Name+"   ·   ЛКМ",center,Amber);
             }
         }
+        if(!stats.Dead) motor.Craft?.Draw();
         if(stats.Dead)
         {
             float w=Screen.width/scale,h=Screen.height/scale;
@@ -132,5 +133,3 @@ public sealed class SurvivalDisplay : MonoBehaviour
         GUI.color=tint;
     }
 }
-
-
