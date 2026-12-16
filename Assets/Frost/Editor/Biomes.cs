@@ -31,8 +31,13 @@ public static class Biomes
         Make("Flurry","eefaff",true);
         player.AddComponent<NorthWeather>().snow=Mat("Flurry");
         var ground=GameObject.Find("Snowfields and frozen river");
+        PaintTerrain(ground,ground.GetComponent<MeshFilter>().sharedMesh);
+        DressValley(ground);
+    }
+
+    public static void PaintTerrain(GameObject ground,Mesh source)
+    {
         var mf=ground.GetComponent<MeshFilter>();
-        var source=mf.sharedMesh;
         var mesh=Object.Instantiate(source);
         var verts=mesh.vertices;
         var names=new[]{"Snow","Drift","River","Floe","Shallows","Ice","Meadow","Clover","Hay","Moss","Gravel","Loam","Trail","Stream","Foam","Ford","Lichen"};
@@ -46,7 +51,6 @@ public static class Biomes
                 float depth=NorthWeather.SnowDepth(p);
                 float noise=PerlinNoise(p.x*.22f+70,p.z*.22f+50);
                 float trail=Abs(p.x+2+4*Sin(p.z*.17f));
-                float camp=Sqrt(p.x*p.x+p.z*p.z);
                 int t=s;
                 if(depth<0)
                 {
@@ -54,8 +58,8 @@ public static class Biomes
                     else if(s==5) t=10;
                     else if(depth>-3 && noise>.57f) t=1;
                     else if(depth>-5) t=noise>.45f?16:9;
-                    else if(camp<2.8f+noise || trail<.54f+noise || (p.x>0 && Abs(p.z)<.62f+noise)) t=noise>.6f?11:12;
-                    else if(camp<3.6f+noise || trail<1.6f || noise>.72f) t=8;
+                    else if(trail<.54f+noise) t=noise>.6f?11:12;
+                    else if(trail<1.6f || noise>.72f) t=8;
                     else t=s==1 ? 7:noise<.29f ? 9:6;
                 }
                 groups[t].Add(tris[i]); groups[t].Add(tris[i+1]); groups[t].Add(tris[i+2]);
@@ -72,8 +76,12 @@ public static class Biomes
         ground.GetComponent<MeshCollider>().sharedMesh=mesh;
         ground.GetComponent<Renderer>().sharedMaterials=names.Select(Mat).ToArray();
         ground.name="Green valley and northern pass";
+    }
+
+    static void DressValley(GameObject ground)
+    {
         var mats=new[]{"Bough","Bud","Moss","Granite","Leaf","Hay","Loam","Iron","Petal","Gold"}.ToDictionary(n=>n,Mat);
-        foreach(string group in new[]{"Conifers","Outcrops","Meadow grass","Footbridge","Tracks in snow"})
+        foreach(string group in new[]{"Conifers","Outcrops","Meadow grass"})
         {
             var parent=GameObject.Find(group);
             foreach(var r in parent.GetComponentsInChildren<MeshRenderer>())
@@ -89,13 +97,10 @@ public static class Biomes
                     if(group=="Outcrops" && (key=="Snow" || key=="Ice"))
                         slots[j]=mats[key=="Snow" && p.x%2>0?"Moss":"Granite"];
                     if(group=="Meadow grass") slots[j]=mats[key=="Gold"?"Leaf":"Hay"];
-                    if(group=="Tracks in snow") slots[j]=mats["Loam"];
-                    if(group=="Footbridge" && key=="Snow") { slots[j]=mats["Iron"];r.name="Post cap"; }
                 }
                 r.sharedMaterials=slots;
                 if(PrefabUtility.IsPartOfPrefabInstance(r)) PrefabUtility.RecordPrefabInstancePropertyModifications(r);
             }
-            if(group=="Tracks in snow") parent.name="Footprints";
         }
         var flowers=new GameObject("Wildflowers").transform;
         var flower=AssetDatabase.LoadAssetAtPath<GameObject>(root+"Models/Yarrow.fbx");
@@ -105,7 +110,7 @@ public static class Biomes
         {
             float x=(float)(rng.NextDouble()-.5)*(i<90?25:130);
             float z=(float)(rng.NextDouble()-.5)*(i<90?20:95)- (i<90?0:19);
-            if(x*x+z*z<18 || NorthWeather.SnowDepth(new Vector3(x,0,z))>-6 || Abs(x+2+4*Sin(z*.17f))<1.7f || x>0 && Abs(z)<1.9f) continue;
+            if(x*x+z*z<18 || NorthWeather.SnowDepth(new Vector3(x,0,z))>-6 || Abs(x+2+4*Sin(z*.17f))<1.7f) continue;
             if(!terrain.Raycast(new Ray(new Vector3(x,10,z),Vector3.down),out var hit,20) || hit.point.y<-.05f) continue;
             var go=(GameObject)PrefabUtility.InstantiatePrefab(flower,flowers);
             go.transform.position=hit.point;

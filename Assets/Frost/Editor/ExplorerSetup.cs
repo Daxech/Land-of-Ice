@@ -58,12 +58,6 @@ public static class ExplorerSetup
             Transform Part(string name)=>art.GetComponentsInChildren<Transform>().First(t=>t.name==name);
             motor.body=Part("Torso"); motor.armL=Part("ArmL"); motor.armR=Part("ArmR");
             motor.legL=Part("LegL"); motor.legR=Part("LegR");
-            var hearth=GameObject.Find("Base camp/Hearth");
-            if(hearth && !hearth.GetComponent<Collider>())
-            {
-                var stone=hearth.AddComponent<CapsuleCollider>();
-                stone.radius=.84f; stone.height=1.68f;
-            }
             follow.target=player.transform;
             Biomes.Apply(player);
             AttachSurvival(player);
@@ -80,7 +74,7 @@ public static class ExplorerSetup
     {
         if (!player.TryGetComponent<VikingSurvival>(out var survival))
             survival=player.AddComponent<VikingSurvival>();
-        survival.hearth=GameObject.Find("Base camp/Hearth").transform;
+        survival.hearthPrefab=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Frost/Models/CraftFire.prefab");
         EditorUtility.SetDirty(survival);
     }
     public static void Render(Camera cam,string path)

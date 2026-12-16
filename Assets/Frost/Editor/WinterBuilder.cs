@@ -12,7 +12,7 @@ public static class WinterBuilder
     const string folder = "Assets/Frost/";
     const string scenePath = "Assets/Scenes/WinterValley.unity";
     static Dictionary<string, Material> palette = new();
-    static Transform woods, rocks, grass, camp, bridge;
+    static Transform woods, rocks, grass;
     static float Rand(float a,float b) => R.Range(a,b);
     static Color Tint(string hex) { ColorUtility.TryParseHtmlString("#"+hex,out var c); return c; }
     static void Paint(string name,string hex)
@@ -34,7 +34,6 @@ public static class WinterBuilder
     {
         float d = Bank(x,z);
         float hills = SmoothStep(0,1, (Sqrt(x*x+z*z)-6)/14);
-        if(x>4 && x<20) hills*=SmoothStep(0,1,(Abs(z)-1.5f)/3);
         return -.43f + SmoothStep(0,1,(d+.7f)/1.8f)*(.43f+hills*(.13f+2.7f*Pow(PerlinNoise(43+x*.073f,76+z*.073f),2)+.18f*Sin(x+z)));
     }
     static void Landscape()
@@ -85,7 +84,7 @@ public static class WinterBuilder
             var col=go.AddComponent<CapsuleCollider>();
             col.height=3; col.radius=.28f; col.center=Vector3.up*1.25f;
         }
-        if(group==rocks || name=="Tent")
+        if(group==rocks)
         {
             var col=renderer.gameObject.AddComponent<MeshCollider>();
             col.sharedMesh=renderer.GetComponent<MeshFilter>().sharedMesh;
@@ -95,32 +94,7 @@ public static class WinterBuilder
         PrefabUtility.RecordPrefabInstancePropertyModifications(go.transform);
         return go;
     }
-    static void Box(string name,Vector3 center,Vector3 size,string mat,float yaw=0)
-    {
-        var go=GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name=name; go.transform.SetParent(bridge);
-        go.transform.SetPositionAndRotation(center,Quaternion.Euler(0,yaw,0));
-        go.transform.localScale=size;
-        go.GetComponent<Renderer>().sharedMaterial=palette[mat];
-    }
-    static void Crossing()
-    {
-        float x=Channel(0);
-        for(int i=-12;i<=12;i++)
-            Box("Deck",new Vector3(x+i*.41f,.105f,0),new Vector3(.404f,.19f,Rand(2.42f,2.7f)),i%3==0?"Bark":"Wood",Rand(-1,1));
-        foreach(int s in new[]{-1,1})
-        {
-            Box("Stringer",new Vector3(x,.02f,s*.94f),new Vector3(10,.2f,.21f),"Bark");
-            Box("Rail",new Vector3(x,1,s*1.16f),new Vector3(10,.14f,.14f),"Wood");
-            for(int j=-2;j<=2;j++)
-            {
-                var p=new Vector3(x+j*2.35f,.34f,s*1.16f);
-                Box("Post",p,new Vector3(.25f,1.76f,.25f),"Bark");
-                Box("Snow",p+Vector3.up*.92f,new Vector3(.29f,.1f,.29f),"Snow");
-            }
-        }
-    }
-    static bool Clear(float x,float z) => Bank(x,z)<.85f || x*x+z*z<33 || Abs(z)<2.1f && x>0 || Abs(x+2+4*Sin(z*.17f))<1.6f;
+    static bool Clear(float x,float z) => Bank(x,z)<.85f || x*x+z*z<33 || Abs(x+2+4*Sin(z*.17f))<1.6f;
     static void Scatter()
     {
         var occupied=new List<Vector3>();
@@ -154,7 +128,7 @@ public static class WinterBuilder
         for(int i=0;i<330;i++)
         {
             float x=Rand(-61,61),z=Rand(-60,60);
-            if(Bank(x,z)<.5f || x*x+z*z<22 || Abs(z)<2 && x>0) continue;
+            if(Bank(x,z)<.5f || x*x+z*z<22) continue;
             for(int j=0;j<5;j++)
                 Place("Sedge",grass,x+Rand(-1,1),z+Rand(-.65f,.65f),Rand(.6f,1.45f),Rand(0,360),-.03f);
         }
@@ -170,40 +144,13 @@ public static class WinterBuilder
         woods=new GameObject("Conifers").transform;
         rocks=new GameObject("Outcrops").transform;
         grass=new GameObject("Meadow grass").transform;
-        camp=new GameObject("Base camp").transform;
-        bridge=new GameObject("Footbridge").transform;
-        Landscape(); Crossing(); Scatter();
+        Landscape(); Scatter();
         Place("Fir",woods,3,9,1.1f,72,-.15f);
         Place("Spire",woods,5,8,1,135,-.15f);
         Place("Sapling",woods,2,7,.94f,13,-.1f);
         Place("Fir",woods,-8,-10,.9f,45,-.15f);
         Place("Sapling",woods,-6,-10,.8f,83,-.1f);
         Place("Boulder",rocks,-8,-8,.6f,55,-.15f);
-        Place("Tent",camp,-2,2,1,154);
-        Place("Hearth",camp,.5f,-1,1,0);
-        foreach(float z in new[]{-2.85f,1.14f})
-        {
-            var log=Place("Log",camp,1,z,1,0,.2f);
-            log.transform.rotation=Quaternion.Euler(0,12,90);
-            log.AddComponent<BoxCollider>();
-            PrefabUtility.RecordPrefabInstancePropertyModifications(log.transform);
-        }
-        var tracks=new GameObject("Tracks in snow").transform;
-        for(int i=0;i<38;i++)
-        {
-            float t=i/37f;
-            float x=6-11*t+(i%2==0?.14f:-.14f), z=-.34f-12*t*t+.36f*Sin(t*9);
-            if((x-.5f)*(x-.5f)+(z+1)*(z+1)<1.9f || (z > -3.4f && z< -2.4f)) continue;
-            var mark=GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Object.DestroyImmediate(mark.GetComponent<Collider>());
-            mark.name="Footprint"; mark.transform.SetParent(tracks);
-            mark.transform.SetPositionAndRotation(new Vector3(x,Height(x,z)+.007f,z),Quaternion.Euler(0,Atan2(11,24*t)*Rad2Deg+Rand(-9,9),0));
-            mark.transform.localScale=new Vector3(.135f,.015f,.29f);
-            mark.GetComponent<Renderer>().sharedMaterial=palette["Ice"];
-        }
-        var glow=new GameObject("Firelight").AddComponent<Light>();
-        glow.type=LightType.Point; glow.transform.SetParent(camp); glow.transform.position=new Vector3(.5f,1,-1);
-        glow.range=4; glow.color=Tint("ff882d"); glow.intensity=5;
         var sun=new GameObject("Winter sun").AddComponent<Light>();
         sun.type=LightType.Directional; sun.transform.rotation=Quaternion.Euler(35,-48,0);
         sun.intensity=1.05f; sun.color=Tint("fff0d9"); sun.shadows=LightShadows.Soft; sun.shadowStrength=.87f;

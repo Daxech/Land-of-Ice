@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 [RequireComponent(typeof(ExplorerMotor), typeof(SurvivalDisplay))]
 public sealed class VikingSurvival : MonoBehaviour
 {
-    public Transform hearth;
+    public GameObject hearthPrefab;
     [Min(1)] public float warmthRadius = 3.5f;
     [Min(0)] public float hungerPerSecond = .4f;
     [Min(0)] public float coolingPerSecond = .40f;
@@ -18,8 +18,7 @@ public sealed class VikingSurvival : MonoBehaviour
     public bool Dead => Health <= 0;
     public bool Chilled => Temperature < Freezing && !AtFire;
     public readonly System.Collections.Generic.List<Transform> fires = new();
-    public bool InCamp {get; private set;}
-    public bool CanEat => InCamp && Hunger >= 1 && !Dead;
+    public bool CanEat => AtFire && Hunger >= 1 && !Dead;
 
     ExplorerMotor motor;
     Vector3 spawn;
@@ -47,8 +46,7 @@ public sealed class VikingSurvival : MonoBehaviour
     {
         if (Dead || dt <= 0) return;
         Vector3 p = transform.position;
-        InCamp = hearth && (hearth.position-p).sqrMagnitude <= warmthRadius*warmthRadius;
-        AtFire = InCamp;
+        AtFire = false;
         foreach(var fire in fires)
             if(fire && (fire.position-p).sqrMagnitude <= warmthRadius*warmthRadius) { AtFire=true; break; }
         InSnow = NorthWeather.SnowDepth(p) >= 0;

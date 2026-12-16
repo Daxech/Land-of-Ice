@@ -64,7 +64,7 @@ public sealed class ValleyRoutes : System.IDisposable
                     sources[i]=s;
                 }
             }
-            else if(c.name!="Deck")
+            else
             {
                 s.area=1;
                 sources[i]=s;

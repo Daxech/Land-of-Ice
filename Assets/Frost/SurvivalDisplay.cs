@@ -63,7 +63,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
     public static float Scale => Mathf.Clamp(Mathf.Min(Screen.width/1250f,Screen.height/710f),.72f,2);
     public bool Covers(Vector2 mouse)
     {
-        float height = stats.Hunger>=85 && !stats.InCamp ? 232 : 194;
+        float height = stats.Hunger>=85 && !stats.AtFire ? 232 : 194;
         var p=new Vector2(mouse.x,Screen.height-mouse.y)/Scale;
         return new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
     }
@@ -95,11 +95,11 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Box(15,162,265,32,Panel,8);
             Label(new Rect(15,162,265,32),info,center,stats.AtFire?Amber:Blue);
         }
-        if(!stats.Dead && stats.Hunger>=85 && !stats.InCamp)
+        if(!stats.Dead && stats.Hunger>=85 && !stats.AtFire)
         {
             float y=info.Length>0?200:162;
             Box(15,y,265,32,Panel,8);
-            Label(new Rect(15,y,265,32),"Сильный голод! Еда в лагере",center,Amber);
+            Label(new Rect(15,y,265,32),"Сильный голод! Нужен костёр",center,Amber);
         }
         var bag=motor.Supplies;
         if(bag && !stats.Dead)
@@ -127,7 +127,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Box(0,0,w,h,new Color(0,0,0,.5f),0);
             Box(w/2-155,h/2-47,310,94,Panel,12);
             Label(new Rect(w/2-155,h/2-32,310,26),"Ты погиб",center,Red);
-            Label(new Rect(w/2-155,h/2+4,310,26),"[R] Вернуться в лагерь",center,Color.white);
+            Label(new Rect(w/2-155,h/2+4,310,26),"[R] Возродиться",center,Color.white);
         }
         GUI.matrix=previous;
         GUI.color=tint;

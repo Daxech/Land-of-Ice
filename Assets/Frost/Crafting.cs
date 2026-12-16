@@ -77,7 +77,7 @@ public sealed class Crafting : System.IDisposable
         }
         if(selected==0)
         {
-            var visual=Object.Instantiate(survival.hearth.gameObject,root.transform);
+            var visual=Object.Instantiate(survival.hearthPrefab,root.transform);
             visual.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
             visual.transform.localScale=Vector3.one*.73f;
             foreach(var c in visual.GetComponentsInChildren<Collider>()) c.enabled=false;
@@ -115,6 +115,13 @@ public sealed class Crafting : System.IDisposable
     {
         if(preview) Object.Destroy(preview);
         open=true;
+        if(recipe==0 && !survival.hearthPrefab)
+        {
+            selected=-1;
+            message="Костёр недоступен";
+            messageUntil=Time.time+2;
+            return;
+        }
         selected=recipe;
         messageUntil=0;
         if(recipe<0) return;
