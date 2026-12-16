@@ -7,14 +7,14 @@ using static UnityEngine.Mathf;
 public static class Biomes
 {
     const string root="Assets/Frost/";
-    static Material Mat(string key) => AssetDatabase.LoadAssetAtPath<Material>(root+key+".mat");
+    static Material Mat(string key) => AssetDatabase.LoadAssetAtPath<Material>(root+"Materials/"+key+".mat");
     static void Make(string key, string hex, bool unlit=false)
     {
         var m=Mat(key);
         if(!m)
         {
             m=new Material(Shader.Find("Universal Render Pipeline/"+(unlit?"Unlit":"Lit")));
-            AssetDatabase.CreateAsset(m,root+key+".mat");
+            AssetDatabase.CreateAsset(m,root+"Materials/"+key+".mat");
         }
         ColorUtility.TryParseHtmlString("#"+hex,out var c);
         m.color=c;

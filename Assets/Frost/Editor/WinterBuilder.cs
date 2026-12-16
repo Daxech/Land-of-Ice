@@ -17,7 +17,7 @@ public static class WinterBuilder
     static Color Tint(string hex) { ColorUtility.TryParseHtmlString("#"+hex,out var c); return c; }
     static void Paint(string name,string hex)
     {
-        string path = folder+name+".mat";
+        string path = folder+"Materials/"+name+".mat";
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (!m) { m = new Material(Shader.Find("Universal Render Pipeline/Lit")); AssetDatabase.CreateAsset(m,path); }
         m.color = Tint(hex);

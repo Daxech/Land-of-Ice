@@ -35,7 +35,7 @@ public static class ExplorerSetup
             foreach(string item in "Tunic:16556a Cloak:ad2524 Fold:761d26 Brass:ffc35a Leather:713c2d Boot:262139 Wool:283751 Fur:967157 Cream:e2be86 Skin:e59965 Iron:69798b Steel:a8bdc6 Beard:ad431a Braid:e37b2a".Split(' '))
             {
                 var a=item.Split(':');
-                string path="Assets/Frost/"+a[0]+".mat";
+                string path="Assets/Frost/Materials/"+a[0]+".mat";
                 var mat=AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (!mat)
                 {
