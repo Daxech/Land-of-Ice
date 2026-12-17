@@ -92,7 +92,8 @@ public sealed class SurvivalDisplay : MonoBehaviour
         Row(1,"Голод",Mathf.FloorToInt(stats.Hunger)+" %",stats.Hunger/100,stats.Hunger>=90?Red:Amber);
         Row(2,"Температура",stats.Temperature.ToString("F1").Replace('.',',')+" °C",
             Mathf.InverseLerp(VikingSurvival.Minimum,VikingSurvival.Normal,stats.Temperature),stats.AtFire?Amber:Blue);
-        string info=stats.AtFire ? "У костра    ·    В тепле"
+        string info=motor.Warming ? (motor.Walking ? "Идёт к костру" : "Греется до +15 °C")
+            : stats.AtFire ? "У костра    ·    В тепле"
             : stats.Chilled ? "Переохлаждение! Ищи костёр" : stats.InSnow ? "Мороз    ·    Ты замерзаешь" : "";
         if(!stats.Dead && info.Length>0)
         {
@@ -116,7 +117,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Label(new Rect(15,y,118,43),"Ветки   "+bag.Twigs,center,Amber);
             Label(new Rect(134,y,119,43),"Камни   "+bag.Stones,center,Color.white);
             var work=motor.Harvest;
-            if(work!=null && work.Progress>0)
+            if(!motor.Warming && work!=null && work.Progress>0)
             {
                 Box(15,y-39,238,34,Panel,7);
                 Label(new Rect(15,y-39,238,25),"Добыча",center,Color.white);
@@ -161,7 +162,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
             if(motor.Working)
             {
                 Box(x,y-35,232,31,Panel,8);
-                Label(new Rect(x,y-35,232,31),(motor.Waiting ? "Поиск · " : "")+motor.TaskName+"   ·   Esc — стоп",center,Amber);
+                Label(new Rect(x,y-35,232,31),(motor.Waiting ? "Поиск · " : "")+motor.WorkName+"   ·   Esc — стоп",center,Amber);
             }
         }
         if(stats.Dead)

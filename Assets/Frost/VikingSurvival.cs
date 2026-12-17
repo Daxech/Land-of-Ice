@@ -9,6 +9,10 @@ public sealed class VikingSurvival : MonoBehaviour
     [Min(0)] public float hungerPerSecond = .4f;
     [Min(0)] public float coolingPerSecond = .40f;
     [Min(0)] public float warmingPerSecond = .9f;
+    [Range(1,100), Tooltip("При таком голоде поселенец съедает порцию из общего запаса.")]
+    public float autoEatAt = 70f;
+    [Range(-15,14), Tooltip("При такой температуре поселенец ищет доступный костёр.")]
+    public float seekWarmthAt = 3f;
     public const float Normal = 15f, Freezing = 0f, Minimum = -15f;
     public float Health {get; private set;} = 100;
     public float Hunger {get; private set;}
@@ -40,16 +44,24 @@ public sealed class VikingSurvival : MonoBehaviour
         Advance(Time.deltaTime, motor.Selected && keyboard != null && keyboard.eKey.wasPressedThisFrame);
     }
 
+    internal bool InWarmth(Vector3 p)
+    {
+        foreach(var fire in fires)
+            if(fire && fire.gameObject.activeInHierarchy && (fire.position-p).sqrMagnitude <= warmthRadius*warmthRadius)
+                return true;
+        return false;
+    }
+
     public void Advance(float dt, bool eat)
     {
         if (Dead || dt <= 0) return;
         Vector3 p = transform.position;
-        AtFire = false;
-        foreach(var fire in fires)
-            if(fire && (fire.position-p).sqrMagnitude <= warmthRadius*warmthRadius) { AtFire=true; break; }
+        AtFire = InWarmth(p);
         InSnow = NorthWeather.SnowDepth(p) >= 0;
         Hunger = Mathf.Min(100,Hunger + dt*hungerPerSecond);
-        if (eat && motor.Supplies) Hunger = motor.Supplies.Eat(Hunger);
+        var bag=motor.Supplies;
+        if(bag && (eat || (Hunger>=autoEatAt && bag.Berries+bag.Rations>0)))
+            Hunger=bag.Eat(Hunger);
         float rate = AtFire ? warmingPerSecond : InSnow ? -coolingPerSecond : .13f;
         Temperature = Mathf.Clamp(Temperature + rate*dt, Minimum, Normal);
         float damage = Chilled ? Mathf.Lerp(1.5f,5f,(Freezing-Temperature)/(Freezing-Minimum)) : 0;

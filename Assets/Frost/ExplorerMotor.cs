@@ -24,6 +24,12 @@ public class ExplorerMotor : MonoBehaviour
     }
 
     ValleyRoutes routes;
+    VikingSurvival stats;
+    Transform hearth;
+    Vector3[] heatPath;
+    int heatIndex;
+    float fireRetry;
+    public bool Warming {get; private set;}
     public Settlement Party {get; private set;}
     public bool Selected => !Party || Party.Selected==this;
     enum Job { None, Twigs, Stones, Berries, Logging, Mining }
@@ -32,8 +38,9 @@ public class ExplorerMotor : MonoBehaviour
     IEnumerator<bool> search;
     Transform blocked;
     public bool Working => job!=Job.None;
-    public bool Waiting => Working && !Walking && pending==null && !Harvest.Busy;
-    public string TaskName => job switch
+    public bool Waiting => Working && !Warming && !Walking && pending==null && !Harvest.Busy;
+    public string TaskName => Warming ? (Walking ? "К костру" : "Греется") : WorkName;
+    public string WorkName => job switch
     {
         Job.Twigs => "Ветки",
         Job.Stones => "Камни",
@@ -57,10 +64,11 @@ public class ExplorerMotor : MonoBehaviour
     float stalled, failedUntil;
     Vector3 marker;
     Texture2D ring;
-    public bool Walking => corners != null;
+    public bool Walking => Warming ? heatPath!=null : corners!=null;
 
     void Start()
     {
+        stats=GetComponent<VikingSurvival>();
         view=Camera.main;
         hud=GetComponent<SurvivalDisplay>();
         torsoRest=body.localRotation;
@@ -145,6 +153,10 @@ public class ExplorerMotor : MonoBehaviour
     }
     void OnDisable()
     {
+        Warming=false;
+        heatPath=null;
+        hearth=null;
+        fireRetry=0;
         Stop();
         if(Selected) Craft?.Close();
         vertical=0;
@@ -164,7 +176,7 @@ public class ExplorerMotor : MonoBehaviour
     void OnGUI()
     {
         if(!Selected || Event.current.type!=EventType.Repaint || (!Walking && Time.time>=failedUntil) || !view) return;
-        var point=view.WorldToScreenPoint(marker);
+        var point=view.WorldToScreenPoint(Warming && Walking ? heatPath[heatPath.Length-1] : marker);
         if(point.z<=0) return;
         float size=Mathf.Clamp(view.pixelHeight*.47f/view.orthographicSize,24,76);
         var old=GUI.color;
@@ -296,6 +308,86 @@ public class ExplorerMotor : MonoBehaviour
         Tick(Time.deltaTime);
     }
 
+    // A fire blocks navigation at its centre. Pick a reachable point inside its heat radius.
+    bool FindHeatPath()
+    {
+        var start=transform.position;
+        foreach(var fire in stats.fires.Where(f=>f && f.gameObject.activeInHierarchy)
+            .OrderBy(f=>(f.position-start).sqrMagnitude))
+        {
+            var side=Vector3.ProjectOnPlane(start-fire.position,Vector3.up).normalized;
+            if(side.sqrMagnitude<.5f) side=Vector3.forward;
+            float radius=stats.warmthRadius*.86f;
+            for(int i=0;i<12;i++)
+            {
+                float angle=30*((i+1)/2)*(i%2==0?1:-1);
+                var goal=fire.position+Quaternion.Euler(0,angle,0)*side*radius;
+                var path=routes.Route(start,goal);
+                if(path==null || path.Length==0) continue;
+                if((path[path.Length-1]-fire.position).sqrMagnitude>=stats.warmthRadius*stats.warmthRadius) continue;
+                hearth=fire;
+                heatPath=path;
+                heatIndex=0;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void ResumeOrder()
+    {
+        Warming=false;
+        hearth=null;
+        heatPath=null;
+        stalled=0;
+        // The original route starts far from the fire. Recalculate it from here.
+        if(corners==null && pending==null && !Harvest.Busy) return;
+        var goal=pending!=null ? pending.Position : corners!=null ? corners[corners.Length-1] : marker;
+        corners=routes.Route(transform.position,goal);
+        index=0;
+        if(corners==null || corners.Length==0) FinishStep();
+        else marker=corners[corners.Length-1];
+    }
+
+    void ManageWarmth(float dt)
+    {
+        fireRetry-=dt;
+        if(Warming)
+        {
+            if(stats.Temperature>=VikingSurvival.Normal || stats.warmingPerSecond<=0)
+            {
+                ResumeOrder();
+                return;
+            }
+            if(stats.InWarmth(transform.position))
+            {
+                heatPath=null;
+                return;
+            }
+            if(heatPath!=null && hearth && hearth.gameObject.activeInHierarchy) return;
+            if(!FindHeatPath())
+            {
+                fireRetry=2;
+                ResumeOrder();
+            }
+            return;
+        }
+        if(stats.Temperature>stats.seekWarmthAt || stats.warmingPerSecond<=0 || fireRetry>0) return;
+        if(!stats.InWarmth(transform.position) && !FindHeatPath())
+        {
+            fireRetry=2;
+            return;
+        }
+        // Keep the work target, reservation and progress while travelling to the fire.
+        Warming=true;
+        stalled=0;
+        failedUntil=0;
+        Harvest.HideTools();
+        if(corners==null && Harvest.Busy) marker=transform.position;
+        search?.Dispose();
+        search=null;
+    }
+
     void Tick(float dt)
     {
         if(dt<=0) return;
@@ -303,8 +395,9 @@ public class ExplorerMotor : MonoBehaviour
         Vector3 offset=Vector3.zero;
         float bend=0;
         if(pending!=null && !pending.Available) FinishStep();
-        ContinueJob(dt);
-        if(pending!=null && (pending.Position-start).sqrMagnitude<.81f)
+        ManageWarmth(dt);
+        if(!Warming) ContinueJob(dt);
+        if(!Warming && pending!=null && (pending.Position-start).sqrMagnitude<.81f)
         {
             corners=null;
             Vector3 direction=pending.Position-start;
@@ -320,12 +413,18 @@ public class ExplorerMotor : MonoBehaviour
                 FinishStep();
             }
         }
+        var path=Warming ? heatPath : corners;
+        ref int cursor=ref (Warming ? ref heatIndex : ref index);
         while(Walking)
         {
-            offset=corners[index]-start;
+            offset=path[cursor]-start;
             offset.y=0;
             if(offset.sqrMagnitude>.0064f) break;
-            if(++index==corners.Length) { corners=null; pending=null; }
+            if(++cursor==path.Length)
+            {
+                if(Warming) heatPath=null;
+                else { corners=null; pending=null; }
+            }
             offset=Vector3.zero;
         }
         if(Walking)
@@ -337,7 +436,11 @@ public class ExplorerMotor : MonoBehaviour
         if(Walking)
         {
             stalled=Vector3.Dot(delta,offset.normalized)<dt*.05f ? stalled+dt : 0;
-            if(stalled>.6f) { blocked=Target; FinishStep(); failedUntil=Time.time+.65f; }
+            if(stalled>.6f)
+            {
+                if(Warming) { fireRetry=2; ResumeOrder(); }
+                else { blocked=Target; FinishStep(); failedUntil=Time.time+.65f; }
+            }
         }
         phase += delta.magnitude * 3.65f;
         swing = Mathf.MoveTowards(swing, Mathf.Clamp01(delta.magnitude / (speed * dt)), dt * 9);
@@ -350,6 +453,6 @@ public class ExplorerMotor : MonoBehaviour
         body.localRotation=Quaternion.Euler(38*bend,0,0)*torsoRest;
         body.localPosition = rest + Vector3.up * (.045f * Mathf.Abs(angle)-.17f*bend);
         armR.localRotation=Quaternion.Euler(-46*bend,0,0)*armR.localRotation;
-        Harvest.Tick(dt);
+        if(!Warming) Harvest.Tick(dt);
     }
 }

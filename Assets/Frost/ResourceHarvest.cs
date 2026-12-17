@@ -146,6 +146,11 @@ public sealed class ResourceHarvest
     {
         target=null;
         elapsed=0;
+        HideTools();
+    }
+
+    internal void HideTools()
+    {
         axe.SetActive(false);
         pick.SetActive(false);
     }
