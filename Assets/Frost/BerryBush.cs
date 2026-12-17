@@ -12,6 +12,14 @@ public sealed class BerryBush : MonoBehaviour
     float ripeAt;
     GroundSupplies supplies;
 
+    internal bool Planted => planted;
+    internal void RestoreTimer(int seconds,bool onBed)
+    {
+        planted=onBed;
+        ripeAt=Time.time+seconds;
+        berries.SetActive(seconds<=0);
+    }
+
     public bool IsRipe => berries.activeSelf;
     public int SecondsLeft => Mathf.CeilToInt(Mathf.Max(0, ripeAt-Time.time));
 

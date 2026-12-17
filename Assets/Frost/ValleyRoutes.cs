@@ -93,12 +93,28 @@ public sealed class ValleyRoutes : System.IDisposable
         return path.corners;
     }
 
+    internal readonly List<Vector3> Removed=new();
+    internal void RestoreRemoved(List<Vector3> positions)
+    {
+        if(positions.Count==0) return;
+        foreach(string group in new[]{"Conifers","Outcrops"})
+        foreach(Transform node in GameObject.Find(group).transform)
+            if(positions.Exists(p=>(p-node.position).sqrMagnitude<.0001f)) RemoveSource(node);
+        if(data) NavMeshBuilder.UpdateNavMeshData(data,settings,sources,bounds);
+    }
+
     public void RemoveNode(Transform node)
     {
+        RemoveSource(node);
+        if(data) NavMeshBuilder.UpdateNavMeshData(data,settings,sources,bounds);
+    }
+
+    void RemoveSource(Transform node)
+    {
+        Removed.Add(node.position);
         // Keep the filtered river geometry and refresh only tiles changed by removal.
         sources.RemoveAll(s=>s.component && s.component.transform.IsChildOf(node));
         node.gameObject.SetActive(false);
-        if(data) NavMeshBuilder.UpdateNavMeshData(data,settings,sources,bounds);
         Object.Destroy(node.gameObject);
     }
 

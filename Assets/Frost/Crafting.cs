@@ -237,13 +237,51 @@ public sealed class Crafting : System.IDisposable
     {
         if(selected==Bed && !player.Supplies.HasHoe) return;
         if(price[selected]>0 && !player.Supplies.TrySpendTwigs(price[selected])) return;
+        PlaceStructure(preview.transform.position,preview.transform.rotation,false,0);
+        Physics.SyncTransforms();
+        message=names[selected]+"  ·  Готово";
+        Select(-1);
+        messageUntil=Time.time+1.1f;
+    }
+
+    internal void SaveBuildings(GameSave data)
+    {
+        foreach(Transform child in camp)
+        {
+            if(!child.GetComponent<BoxCollider>()) continue;
+            var bush=child.GetComponentInChildren<BerryBush>();
+            data.buildings.Add(new GameSave.Building {
+                recipe=System.Array.IndexOf(names,child.name),position=child.position,
+                rotation=child.rotation,planted=bush!=null,seconds=bush ? bush.SecondsLeft : 0
+            });
+        }
+    }
+
+    internal void RestoreBuilding(GameSave.Building building)
+    {
+        selected=building.recipe;
+        PlaceStructure(building.position,building.rotation,building.planted,building.seconds);
+        selected=-1;
+    }
+
+    void PlaceStructure(Vector3 position,Quaternion rotation,bool planted,int seconds)
+    {
         var structure=Model(false);
-        structure.transform.SetPositionAndRotation(preview.transform.position,preview.transform.rotation);
+        structure.transform.SetPositionAndRotation(position,rotation);
         var box=structure.AddComponent<BoxCollider>();
         box.size=Size;
         box.center=Vector3.up*(selected==1?.032f:Size.y*.5f);
         // Keep the low bed walkable so the interaction point at its centre is reachable.
-        if(selected==Bed) player.Supplies.RegisterBed(structure.transform);
+        if(selected==Bed)
+        {
+            if(!planted) player.Supplies.RegisterBed(structure.transform);
+            else
+            {
+                var bush=Object.Instantiate(Resources.Load<BerryBush>("Plants/BerryBush"),structure.transform);
+                bush.transform.localPosition=Vector3.up*.14f;
+                bush.RestoreTimer(seconds,true);
+            }
+        }
         else if(selected!=1)
         {
             var obstacle=structure.AddComponent<NavMeshObstacle>();
@@ -254,10 +292,6 @@ public sealed class Crafting : System.IDisposable
             obstacle.carving=true;
         }
         if(selected==0) survival.fires.Add(structure.transform);
-        Physics.SyncTransforms();
-        message=names[selected]+"  ·  Готово";
-        Select(-1);
-        messageUntil=Time.time+1.1f;
     }
 
     Rect Header => new Rect(Screen.width/SurvivalDisplay.Scale-263,15,248,49);

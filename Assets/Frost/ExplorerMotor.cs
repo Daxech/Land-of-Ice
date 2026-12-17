@@ -106,6 +106,20 @@ public class ExplorerMotor : MonoBehaviour
             ring.SetPixel(x,y,line ? Color.white : border ? new Color(0,0,0,.7f) : Color.clear);
         }
         ring.Apply(true,true);
+        view.GetComponent<MainMenu>()?.Restore(this);
+    }
+
+    internal int SavedJob => (int)job;
+    internal ValleyRoutes Navigation => routes;
+
+    internal void Restore(GameSave.Settler state)
+    {
+        controller.enabled=false;
+        transform.SetPositionAndRotation(state.position,state.rotation);
+        controller.enabled=true;
+        GetComponent<VikingSurvival>().Restore(state);
+        if(state.health<=0) enabled=false;
+        else if(System.Enum.IsDefined(typeof(Job),state.job)) SetJob((Job)state.job);
     }
 
     public bool IssueOrder(Vector2 screen)

@@ -71,6 +71,13 @@ public sealed class VikingSurvival : MonoBehaviour
         if (Dead) motor.enabled = false;
     }
 
+    internal void Restore(GameSave.Settler state)
+    {
+        Health=Mathf.Clamp(state.health,0,100);
+        Hunger=Mathf.Clamp(state.hunger,0,100);
+        Temperature=Mathf.Clamp(state.temperature,Minimum,Normal);
+    }
+
     internal void SetHome()
     {
         spawn=transform.position;

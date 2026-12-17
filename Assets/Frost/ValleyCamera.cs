@@ -12,7 +12,9 @@ public class ValleyCamera : MonoBehaviour
     void Awake()
     {
         view = GetComponent<Camera>();
-        if (target) Follow(target.position);
+        if(target && target.TryGetComponent<ExplorerMotor>(out var player))
+            gameObject.AddComponent<MainMenu>().Open(this,player);
+        else if(target) Follow(target.position);
     }
 
     // One-time focus used at spawn, on request and by the scene builder.
@@ -63,4 +65,3 @@ public class ValleyCamera : MonoBehaviour
         Follow(p);
     }
 }
-

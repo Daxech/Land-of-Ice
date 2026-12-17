@@ -71,6 +71,11 @@ public sealed class Settlement : MonoBehaviour
     internal void Rescue()
     {
         if(Joined || !leader.Supplies.GiveFood()) return;
+        Join();
+    }
+
+    internal void Join()
+    {
         Joined=true;
         outfit.SetLocalPositionAndRotation(standingPosition,standingRotation);
         var cc=recruit.GetComponent<CharacterController>();

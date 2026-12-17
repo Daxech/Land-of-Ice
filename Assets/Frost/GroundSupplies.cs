@@ -64,6 +64,26 @@ public sealed class GroundSupplies : MonoBehaviour
     Transform group;
     BerryBush bushPrefab;
 
+    internal void Restore(GameSave data)
+    {
+        Twigs=data.twigs; Stones=data.stones; Berries=data.berries; Rations=data.rations;
+        HasAxe=data.axe; HasPick=data.pick; HasHoe=data.hoe;
+        for(int i=items.Count-1;i>=0;i--)
+        {
+            var item=items[i];
+            if(item.kind==Kind.Rescue && data.joined) items.RemoveAt(i);
+            if(item.bush)
+            {
+                foreach(var fruit in data.bushes)
+                    if((fruit.position-item.Position).sqrMagnitude<.01f) item.bush.RestoreTimer(fruit.seconds,false);
+            }
+            if(item.kind!=Kind.Twig && item.kind!=Kind.Stone) continue;
+            if(data.remaining.Exists(p=>(p-item.Position).sqrMagnitude<.01f)) continue;
+            items.RemoveAt(i);
+            Destroy(item.model.gameObject);
+        }
+    }
+
     internal void RegisterBed(Transform bed)
     {
         items.Add(new Item{model=bed,kind=Kind.Bed});
