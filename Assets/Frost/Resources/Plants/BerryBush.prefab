@@ -138,7 +138,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::BerryBush
   berries: {fileID: 457909149114795194}
-  regrowSeconds: 120
+  regrowSeconds: 1200
+  gardenRegrowSeconds: 600
 --- !u!1 &7849865194381589009
 GameObject:
   m_ObjectHideFlags: 0

@@ -4,7 +4,11 @@ using UnityEngine;
 public sealed class BerryBush : MonoBehaviour
 {
     [SerializeField] GameObject berries;
-    [SerializeField, Min(1)] float regrowSeconds = 120f;
+    [SerializeField, Min(1), Tooltip("Дикие кусты. Время после сбора в секундах.")]
+    float regrowSeconds = 1200f;
+    [SerializeField, Min(1), Tooltip("Грядки. Время до первого урожая и между сборами в секундах.")]
+    float gardenRegrowSeconds = 600f;
+    bool planted;
     float ripeAt;
     GroundSupplies supplies;
 
@@ -37,9 +41,15 @@ public sealed class BerryBush : MonoBehaviour
         return true;
     }
 
-    internal void StartGrowing()
+    internal void PlantInBed()
     {
-        ripeAt=Time.time+regrowSeconds;
+        planted=true;
+        StartGrowing();
+    }
+
+    void StartGrowing()
+    {
+        ripeAt=Time.time+(planted ? gardenRegrowSeconds : regrowSeconds);
         berries.SetActive(false);
     }
 

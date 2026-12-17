@@ -58,7 +58,7 @@ public sealed class GroundSupplies : MonoBehaviour
         if(!bushPrefab) { Notify("Куст недоступен"); return; }
         var bush=Instantiate(bushPrefab,bed.model);
         bush.transform.localPosition=Vector3.up*.14f;
-        bush.StartGrowing();
+        bush.PlantInBed();
         items.Remove(bed);
         Berries--;
         Notify("Куст посажен");
