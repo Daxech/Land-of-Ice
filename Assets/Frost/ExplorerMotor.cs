@@ -33,7 +33,7 @@ public class ExplorerMotor : MonoBehaviour
     public Settlement Party {get; private set;}
     public bool Selected => !Party || Party.Selected==this;
     // Saved job IDs 1 and 2 were repeating ground pickups. Leave them unused.
-    enum Job { None=0, Berries=3, Logging=4, Mining=5 }
+    enum Job { None=0, GardenBerries=3, Logging=4, Mining=5 }
     Job job;
     float retryIn;
     IEnumerator<bool> search;
@@ -44,7 +44,7 @@ public class ExplorerMotor : MonoBehaviour
     public string TaskName => Warming ? (Walking ? "К костру" : "Греется") : WorkName;
     public string WorkName => Production?.Activity ?? job switch
     {
-        Job.Berries => "Ягоды",
+        Job.GardenBerries => "Ягоды",
         Job.Logging => "Рубка",
         Job.Mining => "Валуны",
         _ => pending!=null ? pending.Name : Walking ? "Идёт" : "Свободен"
@@ -222,6 +222,9 @@ public class ExplorerMotor : MonoBehaviour
         return other.Target==model;
     }
 
+    static bool IsGardenBush(GroundSupplies.Item item) =>
+        item.kind==Kind.Bush && item.bush && item.bush.Planted;
+
     internal void ApproachItem(GroundSupplies.Item item)
     {
         if(item.kind==GroundSupplies.Kind.Rescue && Supplies.Rations+Supplies.Berries==0)
@@ -237,7 +240,7 @@ public class ExplorerMotor : MonoBehaviour
         if(Reserved(item.model)) { Supplies.Notify("Уже занято"); return; }
         var goal=item.Position;
         if(!BeginRoute(routes.Route(transform.position,goal),goal,item)) return;
-        SetJob(item.kind==Kind.Bush ? Job.Berries : Job.None);
+        SetJob(IsGardenBush(item) ? Job.GardenBerries : Job.None);
     }
 
     bool StartHarvest(ResourceHarvest.Node node)
@@ -271,9 +274,9 @@ public class ExplorerMotor : MonoBehaviour
                 yield return StartHarvest(node);
             }
         }
-        else if(job==Job.Berries)
+        else if(job==Job.GardenBerries)
         {
-            foreach(var item in Supplies.Items.Where(i=>i.kind==Kind.Bush && i.Available)
+            foreach(var item in Supplies.Items.Where(i=>IsGardenBush(i) && i.Available)
                 .OrderBy(i=>(i.Position-start).sqrMagnitude))
             {
                 if(!item.Available || Reserved(item.model) || item.model==blocked) continue;
@@ -289,7 +292,16 @@ public class ExplorerMotor : MonoBehaviour
         retryIn-=dt;
         if(retryIn>0) return;
         search??=FindWork().GetEnumerator();
-        if(!search.MoveNext()) retryIn=2;
+        if(!search.MoveNext())
+        {
+            // A garden harvest ends with the current crop. Never wait for regrowth.
+            if(job==Job.GardenBerries)
+            {
+                SetJob(Job.None);
+                return;
+            }
+            retryIn=2;
+        }
         else if(!search.Current) return;
         search.Dispose();
         search=null;
