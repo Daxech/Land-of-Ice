@@ -12,9 +12,9 @@ public class ValleyCamera : MonoBehaviour
     void Awake()
     {
         view = GetComponent<Camera>();
-        if(target && target.TryGetComponent<ExplorerMotor>(out var player))
-            gameObject.AddComponent<MainMenu>().Open(this,player);
-        else if(target) Follow(target.position);
+        panSpeed=PlayerPrefs.GetFloat("Valley.Pan",panSpeed);
+        AudioListener.volume=PlayerPrefs.GetFloat("Valley.Volume",AudioListener.volume);
+        if(target) Follow(target.position);
     }
 
     // One-time focus used at spawn, on request and by the scene builder.

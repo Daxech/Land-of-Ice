@@ -106,7 +106,14 @@ public class ExplorerMotor : MonoBehaviour
             ring.SetPixel(x,y,line ? Color.white : border ? new Color(0,0,0,.7f) : Color.clear);
         }
         ring.Apply(true,true);
-        view.GetComponent<MainMenu>()?.Restore(this);
+        if(Party.Member(0)==this && GameSave.Pending!=null)
+        {
+            var data=GameSave.Pending;
+            GameSave.Pending=null;
+            data.Apply(this);
+            view.GetComponent<ValleyCamera>().Follow(Party.Selected.transform.position);
+            Supplies.Notify("Игра загружена");
+        }
     }
 
     internal int SavedJob => (int)job;

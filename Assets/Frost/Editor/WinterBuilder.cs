@@ -162,8 +162,9 @@ public static class WinterBuilder
         cam.farClipPlane=100; cam.gameObject.AddComponent<AudioListener>(); cam.gameObject.AddComponent<ValleyCamera>();
         AssetDatabase.SaveAssets();
         if(!EditorSceneManager.SaveScene(scene,scenePath)) throw new System.Exception("Save failed");
-        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(scenePath,true)}
-            .Concat(EditorBuildSettings.scenes.Where(s=>s.path!=scenePath)).ToArray();
+        const string menuPath="Assets/Scenes/MainMenu.unity";
+        EditorBuildSettings.scenes=new[]{new EditorBuildSettingsScene(menuPath,true),new EditorBuildSettingsScene(scenePath,true)}
+            .Concat(EditorBuildSettings.scenes.Where(s=>s.path!=scenePath && s.path!=menuPath)).ToArray();
         Debug.Log($"Saved {woods.childCount} trees, {rocks.childCount} rocks, {grass.childCount} tufts");
         ExplorerSetup.Install();
         Preview();

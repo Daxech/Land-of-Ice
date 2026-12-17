@@ -121,6 +121,7 @@ public sealed class Settlement : MonoBehaviour
     void Update()
     {
         var key=Keyboard.current;
+        if(key!=null && key.f5Key.wasPressedThisFrame) GameSave.Save(leader);
         var mouse=Mouse.current;
         HandleSelection(key!=null && key.tabKey.wasPressedThisFrame,
             mouse!=null && mouse.leftButton.wasPressedThisFrame,mouse?.position.ReadValue() ?? Vector2.zero);

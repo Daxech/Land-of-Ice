@@ -6,6 +6,18 @@ using UnityEngine;
 [Serializable]
 internal sealed class GameSave
 {
+    internal static string Slot => Path.Combine(Application.persistentDataPath,"valley-v1.json");
+    internal static GameSave Pending { get; set; }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    static void ResetPending() => Pending=null;
+
+    internal static void Save(ExplorerMotor leader)
+    {
+        try { Capture(leader).Write(Slot); leader.Supplies.Notify("Игра сохранена"); }
+        catch(Exception ex) { leader.Supplies.Notify("Ошибка сохранения"); Debug.LogWarning(ex.Message); }
+    }
+
     [Serializable]
     internal struct Settler
     {
