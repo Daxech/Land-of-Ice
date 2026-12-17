@@ -32,7 +32,8 @@ public class ExplorerMotor : MonoBehaviour
     public bool Warming {get; private set;}
     public Settlement Party {get; private set;}
     public bool Selected => !Party || Party.Selected==this;
-    enum Job { None, Twigs, Stones, Berries, Logging, Mining }
+    // Saved job IDs 1 and 2 were repeating ground pickups. Leave them unused.
+    enum Job { None=0, Berries=3, Logging=4, Mining=5 }
     Job job;
     float retryIn;
     IEnumerator<bool> search;
@@ -42,8 +43,6 @@ public class ExplorerMotor : MonoBehaviour
     public string TaskName => Warming ? (Walking ? "К костру" : "Греется") : WorkName;
     public string WorkName => job switch
     {
-        Job.Twigs => "Ветки",
-        Job.Stones => "Камни",
         Job.Berries => "Ягоды",
         Job.Logging => "Рубка",
         Job.Mining => "Валуны",
@@ -126,7 +125,7 @@ public class ExplorerMotor : MonoBehaviour
         controller.enabled=true;
         GetComponent<VikingSurvival>().Restore(state);
         if(state.health<=0) enabled=false;
-        else if(System.Enum.IsDefined(typeof(Job),state.job)) SetJob((Job)state.job);
+        else SetJob(System.Enum.IsDefined(typeof(Job),state.job) ? (Job)state.job : Job.None);
     }
 
     public bool IssueOrder(Vector2 screen)
@@ -236,11 +235,7 @@ public class ExplorerMotor : MonoBehaviour
         if(Reserved(item.model)) { Supplies.Notify("Уже занято"); return; }
         var goal=item.Position;
         if(!BeginRoute(routes.Route(transform.position,goal),goal,item)) return;
-        SetJob(item.kind switch
-        {
-            Kind.Twig => Job.Twigs, Kind.Stone => Job.Stones, Kind.Bush => Job.Berries,
-            _ => Job.None
-        });
+        SetJob(item.kind==Kind.Bush ? Job.Berries : Job.None);
     }
 
     bool StartHarvest(ResourceHarvest.Node node)
@@ -274,10 +269,9 @@ public class ExplorerMotor : MonoBehaviour
                 yield return StartHarvest(node);
             }
         }
-        else
+        else if(job==Job.Berries)
         {
-            Kind kind=job==Job.Twigs ? Kind.Twig : job==Job.Stones ? Kind.Stone : Kind.Bush;
-            foreach(var item in Supplies.Items.Where(i=>i.kind==kind && i.Available)
+            foreach(var item in Supplies.Items.Where(i=>i.kind==Kind.Bush && i.Available)
                 .OrderBy(i=>(i.Position-start).sqrMagnitude))
             {
                 if(!item.Available || Reserved(item.model) || item.model==blocked) continue;
