@@ -63,7 +63,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
     public static float Scale => Mathf.Clamp(Mathf.Min(Screen.width/1250f,Screen.height/710f),.72f,2);
     public bool Covers(Vector2 mouse)
     {
-        float height = stats.Hunger>=85 && !stats.AtFire ? 232 : 194;
+        float height = stats.Hunger>=85 ? 270 : 232;
         var p=new Vector2(mouse.x,Screen.height-mouse.y)/Scale;
         return new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
     }
@@ -88,22 +88,24 @@ public sealed class SurvivalDisplay : MonoBehaviour
         Row(1,"Голод",Mathf.FloorToInt(stats.Hunger)+" %",stats.Hunger/100,stats.Hunger>=90?Red:Amber);
         Row(2,"Температура",stats.Temperature.ToString("F1").Replace('.',',')+" °C",
             Mathf.InverseLerp(VikingSurvival.Minimum,VikingSurvival.Normal,stats.Temperature),stats.AtFire?Amber:Blue);
-        string info=stats.AtFire ? (stats.CanEat ? "У костра    ·    [E] Поесть" : "У костра    ·    В тепле")
+        string info=stats.AtFire ? "У костра    ·    В тепле"
             : stats.Chilled ? "Переохлаждение! Ищи костёр" : stats.InSnow ? "Мороз    ·    Ты замерзаешь" : "";
         if(!stats.Dead && info.Length>0)
         {
-            Box(15,162,265,32,Panel,8);
-            Label(new Rect(15,162,265,32),info,center,stats.AtFire?Amber:Blue);
-        }
-        if(!stats.Dead && stats.Hunger>=85 && !stats.AtFire)
-        {
-            float y=info.Length>0?200:162;
-            Box(15,y,265,32,Panel,8);
-            Label(new Rect(15,y,265,32),"Сильный голод! Нужен костёр",center,Amber);
+            Box(15,200,265,32,Panel,8);
+            Label(new Rect(15,200,265,32),info,center,stats.AtFire?Amber:Blue);
         }
         var bag=motor.Supplies;
+        if(bag && !stats.Dead && stats.Hunger>=85)
+        {
+            float y=info.Length>0?238:200;
+            Box(15,y,265,32,Panel,8);
+            Label(new Rect(15,y,265,32),bag.Berries+bag.Rations>0 ? "Сильный голод! [E] Поесть" : "Сильный голод! Ищи ягоды",center,Amber);
+        }
         if(bag && !stats.Dead)
         {
+            Box(15,162,265,32,Panel,8);
+            Label(new Rect(15,162,265,32),$"Пайки  {bag.Rations}    Ягоды  {bag.Berries}    [E] Поесть",center,Amber);
             float y=Screen.height/scale-58;
             Box(15,y,238,43,Panel,9);
             Box(133,y+10,1,23,Track,0);

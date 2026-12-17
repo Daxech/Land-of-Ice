@@ -18,7 +18,6 @@ public sealed class VikingSurvival : MonoBehaviour
     public bool Dead => Health <= 0;
     public bool Chilled => Temperature < Freezing && !AtFire;
     public readonly System.Collections.Generic.List<Transform> fires = new();
-    public bool CanEat => AtFire && Hunger >= 1 && !Dead;
 
     ExplorerMotor motor;
     Vector3 spawn;
@@ -51,7 +50,7 @@ public sealed class VikingSurvival : MonoBehaviour
             if(fire && (fire.position-p).sqrMagnitude <= warmthRadius*warmthRadius) { AtFire=true; break; }
         InSnow = NorthWeather.SnowDepth(p) >= 0;
         Hunger = Mathf.Min(100,Hunger + dt*hungerPerSecond);
-        if (eat && CanEat) Hunger = 0;
+        if (eat && motor.Supplies) Hunger = motor.Supplies.Eat(Hunger);
         float rate = AtFire ? warmingPerSecond : InSnow ? -coolingPerSecond : .13f;
         Temperature = Mathf.Clamp(Temperature + rate*dt, Minimum, Normal);
         float damage = Chilled ? Mathf.Lerp(1.5f,5f,(Freezing-Temperature)/(Freezing-Minimum)) : 0;
