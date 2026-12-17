@@ -7,6 +7,7 @@ public class ValleyCamera : MonoBehaviour
     public Transform target;
     public float panSpeed = 14;
     public Vector3 Focus { get; private set; }
+    public bool Tracking {get; private set;}
     Camera view;
     void Awake()
     {
@@ -27,28 +28,36 @@ public class ValleyCamera : MonoBehaviour
     {
         var k = Keyboard.current;
         var mouse = Mouse.current;
-        Vector3 p = Focus;
+        Vector3 delta=Vector3.zero;
+        bool center=false;
         if (k != null)
         {
             float x = (k.dKey.isPressed || k.rightArrowKey.isPressed ? 1 : 0)
                     - (k.aKey.isPressed || k.leftArrowKey.isPressed ? 1 : 0);
             float z = (k.wKey.isPressed || k.upArrowKey.isPressed ? 1 : 0)
                     - (k.sKey.isPressed || k.downArrowKey.isPressed ? 1 : 0);
-            p += new Vector3(x,0,z).normalized * (panSpeed * dt);
+            delta += new Vector3(x,0,z).normalized * (panSpeed * dt);
             if (k.homeKey.wasPressedThisFrame) view.orthographicSize = 5.5f;
-            if (target && (k.spaceKey.wasPressedThisFrame || k.homeKey.wasPressedThisFrame))
-                p = target.position;
+            center=k.spaceKey.wasPressedThisFrame || k.homeKey.wasPressedThisFrame;
         }
         if (mouse != null)
         {
             view.orthographicSize = Mathf.Clamp(view.orthographicSize - mouse.scroll.ReadValue().y * .3f, 3, 25);
             if (mouse.middleButton.isPressed)
             {
-                var delta = mouse.delta.ReadValue();
-                p -= new Vector3(delta.x,0,delta.y / -transform.forward.y)
+                var drag = mouse.delta.ReadValue();
+                delta -= new Vector3(drag.x,0,drag.y / -transform.forward.y)
                     * (2 * view.orthographicSize / Mathf.Max(1,view.pixelHeight));
             }
         }
+        Move(delta,k!=null && k.fKey.wasPressedThisFrame,center);
+    }
+
+    void Move(Vector3 delta,bool toggle,bool center)
+    {
+        if(toggle) Tracking=!Tracking;
+        if(delta.sqrMagnitude>0) Tracking=false;
+        var p=target && (Tracking || center) ? target.position : Focus+delta;
         p.x = Mathf.Clamp(p.x,-60,60);
         p.z = Mathf.Clamp(p.z,-60,60);
         Follow(p);

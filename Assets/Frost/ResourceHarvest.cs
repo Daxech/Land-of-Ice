@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 public sealed class ResourceHarvest
 {
-    sealed class Node
+    internal sealed class Node
     {
         public Transform root;
         public Collider collider;
@@ -17,6 +17,9 @@ public sealed class ResourceHarvest
     readonly GameObject axe,pick;
     readonly Material wood,iron;
     Node hover,target;
+    internal Node Hovered => hover;
+    internal Transform Target => target?.root;
+    internal IEnumerable<Node> Nodes => nodes;
     float elapsed;
     public string Hint {get; private set;}
     public bool Busy => target!=null;
@@ -117,17 +120,12 @@ public sealed class ResourceHarvest
     }
 
     // Sample around the collider, since its centre lies outside the walkable mesh.
-    public Vector3[] Approach()
+    internal Vector3[] Approach(Node node)
     {
-        if(hover==null) return null;
-        if(!player.Supplies.Equipped(hover.tree))
-        {
-            player.Supplies.Notify(Hint);
-            return null;
-        }
+        if(!node.root || !node.root.gameObject.activeInHierarchy) return null;
         var start=player.transform.position;
-        var center=hover.collider.bounds.center;
-        center.y=hover.root.position.y+.3f;
+        var center=node.collider.bounds.center;
+        center.y=node.root.position.y+.3f;
         var side=start-center;
         side.y=0;
         if(side.sqrMagnitude<.01f) side=Vector3.forward;
@@ -135,16 +133,15 @@ public sealed class ResourceHarvest
         for(int i=0;i<20;i++)
         {
             var dir=Quaternion.Euler(0,18*((i+1)/2)*(i%2==0?1:-1),0)*side;
-            var edge=hover.collider.ClosestPoint(center+dir*6);
-            if(!NavMesh.SamplePosition(edge+dir*.84f,out var point,1.6f,1) || !InReach(hover,point.position)) continue;
+            var edge=node.collider.ClosestPoint(center+dir*6);
+            if(!NavMesh.SamplePosition(edge+dir*.84f,out var point,1.6f,1) || !InReach(node,point.position)) continue;
             var path=routes.Route(start,point.position);
             if(path!=null && path.Length>0) return path;
         }
-        player.Supplies.Notify("Нет подхода");
         return null;
     }
 
-    public void Begin() => target=hover;
+    internal void Begin(Node node) => target=node;
     public void Cancel()
     {
         target=null;

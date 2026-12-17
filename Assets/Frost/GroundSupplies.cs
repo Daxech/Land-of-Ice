@@ -59,6 +59,7 @@ public sealed class GroundSupplies : MonoBehaviour
     public string Notice { get; private set; }
     public float NoticeUntil { get; private set; }
     readonly List<Item> items = new();
+    internal IEnumerable<Item> Items => items;
     readonly Dictionary<string,Material> palette = new();
     Transform group;
     BerryBush bushPrefab;

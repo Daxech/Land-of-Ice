@@ -3,6 +3,7 @@ using UnityEngine;
 public sealed class SurvivalDisplay : MonoBehaviour
 {
     VikingSurvival stats;
+    ValleyCamera map;
     ExplorerMotor motor;
     GUIStyle text,number,center;
     Texture2D[] icons;
@@ -26,6 +27,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
     void Awake()
     {
         stats=GetComponent<VikingSurvival>();
+        map=Camera.main.GetComponent<ValleyCamera>();
         motor=GetComponent<ExplorerMotor>();
         icons=new[]{
             Icon("............./..###...###../.#####.#####./#############/#############/#############/.###########./..#########../...#######.../....#####..../.....###...../......#....../............."),
@@ -65,6 +67,8 @@ public sealed class SurvivalDisplay : MonoBehaviour
     {
         float height = stats.Hunger>=85 ? 270 : 232;
         var p=new Vector2(mouse.x,Screen.height-mouse.y)/Scale;
+        float bottom=Screen.height/Scale;
+        if(new Rect(Screen.width/Scale-247,bottom-(motor.Working ? 81 : 46),232,motor.Working ? 66 : 31).Contains(p)) return true;
         return (motor.Party && motor.Party.Covers(mouse)) || new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
     }
 
@@ -147,7 +151,19 @@ public sealed class SurvivalDisplay : MonoBehaviour
                 Label(new Rect(left,top,width,30),hint,center,Amber);
             }
         }
-        if(!stats.Dead) motor.Craft?.Draw();
+        if(!stats.Dead)
+        {
+            motor.Craft?.Draw();
+            float x=Screen.width/scale-247;
+            float y=Screen.height/scale-46;
+            Box(x,y,232,31,Panel,8);
+            Label(new Rect(x,y,232,31),map.Tracking ? "[F]  Отсоединить камеру" : "[F]  Следить за героем",center,Blue);
+            if(motor.Working)
+            {
+                Box(x,y-35,232,31,Panel,8);
+                Label(new Rect(x,y-35,232,31),(motor.Waiting ? "Поиск · " : "")+motor.TaskName+"   ·   Esc — стоп",center,Amber);
+            }
+        }
         if(stats.Dead)
         {
             float w=Screen.width/scale,h=Screen.height/scale;

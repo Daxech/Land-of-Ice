@@ -76,7 +76,7 @@ public sealed class VikingSurvival : MonoBehaviour
         Hunger = 0;
         Temperature = Normal;
         motor.enabled = true;
-        Camera.main.GetComponent<ValleyCamera>().Follow(spawn);
+        // A free camera keeps its position even when a settler respawns.
         Advance(.001f,false);
     }
 }
