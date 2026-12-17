@@ -78,7 +78,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
 
     public bool Covers(Vector2 mouse) => PanelAt(mouse) || (motor.Party && motor.Party.Covers(mouse));
 
-    bool ProgressVisible => !motor.Warming && motor.Harvest!=null && motor.Harvest.Progress>0;
+    bool ProgressVisible => !motor.Warming && (motor.Production!=null || (motor.Harvest!=null && motor.Harvest.Progress>0));
     bool HasMessage => motor.Supplies && Time.time<motor.Supplies.NoticeUntil;
     bool HasWeather => motor.Warming || stats.AtFire || stats.Chilled || stats.InSnow;
     float NoticeHeight() => (HasWeather ? 34 : 0)+(stats.Hunger>=85 ? 34 : 0)+(ProgressVisible || HasMessage ? 34 : 0);
@@ -194,7 +194,9 @@ public sealed class SurvivalDisplay : MonoBehaviour
                 Mathf.InverseLerp(VikingSurvival.Minimum,VikingSurvival.Normal,stats.Temperature),stats.AtFire?Amber:Blue);
             float y=Vitals.y;
             var work=motor.Harvest;
-            if(ProgressVisible) Strip(ref y,"Добыча",Ivory,work.Progress);
+            if(ProgressVisible && motor.Production is { } order)
+                Strip(ref y,$"{order.Activity} · {Mathf.CeilToInt(order.Remaining)} с",Ivory,order.Progress);
+            else if(ProgressVisible) Strip(ref y,"Добыча",Ivory,work.Progress);
             else if(HasMessage) Strip(ref y,bag.Notice,Ivory);
             if(HasWeather)
             {

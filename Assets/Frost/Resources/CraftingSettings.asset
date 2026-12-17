@@ -15,21 +15,28 @@ MonoBehaviour:
   axe:
     twigs: 2
     stones: 1
+    seconds: 5
   pick:
     twigs: 2
     stones: 2
+    seconds: 6
   hoe:
     twigs: 2
     stones: 1
+    seconds: 4
   campfire:
     twigs: 3
     stones: 0
+    seconds: 5
   floor:
     twigs: 2
     stones: 0
+    seconds: 4
   wall:
     twigs: 3
     stones: 0
+    seconds: 8
   bed:
     twigs: 0
     stones: 0
+    seconds: 3

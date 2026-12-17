@@ -209,10 +209,9 @@ public sealed class GroundSupplies : MonoBehaviour
         }
     }
 
-    public string MakeTool(Tool tool)
+    internal string FinishTool(Tool tool)
     {
         if(Owns(tool)) return "Уже изготовлено";
-        if(!TrySpend(Recipes.ForTool(tool))) return "Не хватает ресурсов";
         if(tool==Tool.Hoe) { HasHoe=true; return "Мотыга готова"; }
         if(tool==Tool.Axe) { HasAxe=true; return "Топор готов"; }
         HasPick=true;
@@ -240,6 +239,12 @@ public sealed class GroundSupplies : MonoBehaviour
         Twigs-=cost.Twigs;
         Stones-=cost.Stones;
         return true;
+    }
+
+    internal void Refund(CraftingSettings.Cost cost)
+    {
+        Twigs+=cost.Twigs;
+        Stones+=cost.Stones;
     }
 
     public bool HasItem(Vector3 center,Quaternion rotation,Vector3 half)

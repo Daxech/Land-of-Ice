@@ -67,13 +67,13 @@ public sealed class Crafting : System.IDisposable
         invalid=Paint(Red);
     }
 
-    Vector3 Size => selected==0 ? new Vector3(1.48f,1,1.48f) :
-        selected==Bed ? new Vector3(1.86f,.14f,1.86f) :
-        selected==1 ? new Vector3(1.99f,.16f,1.99f) : new Vector3(2,2,.22f);
+    Vector3 Size(int recipe) => recipe==0 ? new Vector3(1.48f,1,1.48f) :
+        recipe==Bed ? new Vector3(1.86f,.14f,1.86f) :
+        recipe==1 ? new Vector3(1.99f,.16f,1.99f) : new Vector3(2,2,.22f);
 
-    GameObject Model(bool guide)
+    GameObject Model(int recipe,bool guide)
     {
-        var root=new GameObject(names[selected]);
+        var root=new GameObject(names[recipe]);
         root.transform.SetParent(camp);
         void Board(Vector3 p,Vector3 scale,Material material,float angle=0)
         {
@@ -85,7 +85,7 @@ public sealed class Crafting : System.IDisposable
             part.AddComponent<MeshFilter>().sharedMesh=cube;
             part.AddComponent<MeshRenderer>().sharedMaterial=material;
         }
-        if(selected==0)
+        if(recipe==0)
         {
             var visual=Object.Instantiate(survival.hearthPrefab,root.transform);
             visual.transform.SetLocalPositionAndRotation(Vector3.zero,Quaternion.identity);
@@ -101,7 +101,7 @@ public sealed class Crafting : System.IDisposable
                 light.range=4; light.intensity=4;
             }
         }
-        else if(selected==Bed)
+        else if(recipe==Bed)
         {
             Board(Vector3.zero,new Vector3(1.76f,.24f,1.76f),soil);
             for(int i=-2;i<=2;i++)
@@ -114,7 +114,7 @@ public sealed class Crafting : System.IDisposable
                     Board(new Vector3(side*.84f,.07f,end*.84f),new Vector3(.17f,.34f,.17f),dark);
             }
         }
-        else if(selected==1)
+        else if(recipe==1)
         {
             Board(new Vector3(0,-.045f,0),new Vector3(1.97f,.15f,1.97f),dark);
             for(int i=0;i<8;i++)
@@ -137,6 +137,7 @@ public sealed class Crafting : System.IDisposable
     void Select(int recipe)
     {
         if(preview) Object.Destroy(preview);
+        preview=null;
         open=true;
         if(recipe==0 && !survival.hearthPrefab)
         {
@@ -149,7 +150,7 @@ public sealed class Crafting : System.IDisposable
         selected=recipe;
         messageUntil=0;
         if(recipe<0) return;
-        preview=Model(true);
+        preview=Model(selected,true);
         ghost=preview.GetComponentsInChildren<Renderer>();
         ghostTint=null;
         preview.SetActive(false);
@@ -193,7 +194,7 @@ public sealed class Crafting : System.IDisposable
         if(routes.IsWater(hit)) return "Вода или лёд";
         if(Mathf.Abs(p.x)>59 || Mathf.Abs(p.z)>59 || Vector3.Distance(p,player.transform.position)>5)
             return "Подойди ближе (до 5 м)";
-        var half=Size*.5f;
+        var half=Size(selected)*.5f;
         float high=float.MinValue,low=float.MaxValue;
         for(int x=-2;x<=2;x++)
         for(int z=-2;z<=2;z++)
@@ -216,6 +217,19 @@ public sealed class Crafting : System.IDisposable
         if(Mathf.Abs(Vector3.Dot(secondSpawn,d))<half.x+.42f &&
            Mathf.Abs(Vector3.Dot(secondSpawn,rotation*Vector3.forward))<half.z+.42f)
             return "Место возрождения";
+        if(Current(player)!=null) return "Сначала заверши работу";
+        var problem=Occupied(selected,p,rotation);
+        if(problem!=null) return problem;
+        var cost=Recipes.ForBuilding(selected);
+        if(player.Supplies.Twigs<cost.Twigs) return "Не хватает веток";
+        if(player.Supplies.Stones<cost.Stones) return "Не хватает камней";
+        return null;
+    }
+
+    string Occupied(int recipe,Vector3 p,Quaternion rotation)
+    {
+        var half=Size(recipe)*.5f;
+        var d=rotation*Vector3.right;
         if(player.Supplies.HasItem(p,rotation,half)) return "Сначала собери предмет";
         var bounds=new Vector3(half.x-.035f,1,half.z-.015f);
         foreach(var c in Physics.OverlapBox(p+Vector3.up*.88f,bounds,rotation,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
@@ -224,30 +238,104 @@ public sealed class Crafting : System.IDisposable
             if(c.transform.parent==camp)
             {
                 bool floor=c.name==names[1];
-                if((selected==2 && floor) || (selected==1 && c.name==names[2])) continue;
-                if(selected==2 && c.name==names[2] && Mathf.Abs(Vector3.Dot(c.transform.right,d))<.1f) continue;
+                if((recipe==2 && floor) || (recipe==1 && c.name==names[2])) continue;
+                if(recipe==2 && c.name==names[2] && Mathf.Abs(Vector3.Dot(c.transform.right,d))<.1f) continue;
             }
             return "Место занято";
         }
-        var cost=Recipes.ForBuilding(selected);
-        if(player.Supplies.Twigs<cost.Twigs) return "Не хватает веток";
-        if(player.Supplies.Stones<cost.Stones) return "Не хватает камней";
         return null;
     }
 
     void Build()
     {
         if(selected==Bed && !player.Supplies.HasHoe) return;
-        if(!player.Supplies.TrySpend(Recipes.ForBuilding(selected))) return;
-        PlaceStructure(preview.transform.position,preview.transform.rotation,false,0);
+        StartOrder(selected==Bed ? GardenSlot : selected);
+    }
+
+    internal sealed class Order
+    {
+        public int slot;
+        public CraftingSettings.Cost cost;
+        public GameObject site;
+        public float elapsed;
+        public float Remaining => Mathf.Max(0,cost.Seconds-elapsed);
+        public float Progress => cost.Seconds>0 ? Mathf.Clamp01(elapsed/cost.Seconds) : 1f;
+        public string Activity => IsTool(slot) ? "Крафт" : "Стройка";
+    }
+
+    readonly Dictionary<ExplorerMotor,Order> orders=new();
+    internal Order Current(ExplorerMotor actor) => orders.TryGetValue(actor,out var order) ? order : null;
+
+    string Blocked(int slot)
+    {
+        if(Owned(slot)) return "Уже изготовлено";
+        if(orders.ContainsKey(player)) return "Сначала заверши работу";
+        if(IsTool(slot))
+            foreach(var other in orders.Values)
+                if(other.slot==slot) return "Уже изготавливается";
+        return Affordable(slot) ? null : "Не хватает ресурсов";
+    }
+
+    void StartOrder(int slot)
+    {
+        message=Blocked(slot);
+        messageUntil=Time.time+1.7f;
+        if(message!=null) return;
+        var cost=Price(slot);
+        if(!player.Supplies.TrySpend(cost)) return;
+        player.Stop();
+        var order=new Order { slot=slot,cost=cost,site=preview };
+        orders.Add(player,order);
+        preview=null; // The construction site stays visible after closing the menu.
+        Close();
+        if(cost.Seconds==0) Advance(player,0);
+    }
+
+    internal void Cancel(ExplorerMotor actor)
+    {
+        if(!orders.Remove(actor,out var order)) return;
+        if(order.site) Object.Destroy(order.site);
+        if(actor.Supplies) actor.Supplies.Refund(order.cost);
+    }
+
+    internal void Advance(ExplorerMotor actor,float dt)
+    {
+        var order=Current(actor);
+        if(order==null) return;
+        order.elapsed+=dt;
+        if(order.Remaining>0) return;
+        var bag=actor.Supplies;
+        if(IsTool(order.slot))
+        {
+            orders.Remove(actor);
+            bag.Notify(bag.FinishTool(Tool(order.slot)));
+            return;
+        }
+
+        int recipe=Building(order.slot);
+        var site=order.site.transform;
+        var problem=Occupied(recipe,site.position,site.rotation);
+        if(problem!=null)
+        {
+            Cancel(actor);
+            bag.Notify(problem+" · Отмена");
+            return;
+        }
+        PlaceStructure(recipe,site.position,site.rotation,false,0);
+        orders.Remove(actor);
+        Object.Destroy(order.site);
         Physics.SyncTransforms();
-        message=names[selected]+"  ·  Готово";
-        Select(-1);
-        messageUntil=Time.time+1.1f;
+        bag.Notify(names[recipe]+" · Готово");
     }
 
     internal void SaveBuildings(GameSave data)
     {
+        // Unfinished one-off orders are not saved. Return their materials in the snapshot.
+        foreach(var order in orders.Values)
+        {
+            data.twigs+=order.cost.Twigs;
+            data.stones+=order.cost.Stones;
+        }
         foreach(Transform child in camp)
         {
             if(!child.GetComponent<BoxCollider>()) continue;
@@ -261,20 +349,18 @@ public sealed class Crafting : System.IDisposable
 
     internal void RestoreBuilding(GameSave.Building building)
     {
-        selected=building.recipe;
-        PlaceStructure(building.position,building.rotation,building.planted,building.seconds);
-        selected=-1;
+        PlaceStructure(building.recipe,building.position,building.rotation,building.planted,building.seconds);
     }
 
-    void PlaceStructure(Vector3 position,Quaternion rotation,bool planted,int seconds)
+    void PlaceStructure(int recipe,Vector3 position,Quaternion rotation,bool planted,int seconds)
     {
-        var structure=Model(false);
+        var structure=Model(recipe,false);
         structure.transform.SetPositionAndRotation(position,rotation);
         var box=structure.AddComponent<BoxCollider>();
-        box.size=Size;
-        box.center=Vector3.up*(selected==1?.032f:Size.y*.5f);
+        box.size=Size(recipe);
+        box.center=Vector3.up*(recipe==1?.032f:box.size.y*.5f);
         // Keep the low bed walkable so the interaction point at its centre is reachable.
-        if(selected==Bed)
+        if(recipe==Bed)
         {
             if(!planted) player.Supplies.RegisterBed(structure.transform);
             else
@@ -284,7 +370,7 @@ public sealed class Crafting : System.IDisposable
                 bush.RestoreTimer(seconds,true);
             }
         }
-        else if(selected!=1)
+        else if(recipe!=1)
         {
             var obstacle=structure.AddComponent<NavMeshObstacle>();
             obstacle.shape=NavMeshObstacleShape.Box;
@@ -293,7 +379,7 @@ public sealed class Crafting : System.IDisposable
             obstacle.carveOnlyStationary=false;
             obstacle.carving=true;
         }
-        if(selected==0) survival.fires.Add(structure.transform);
+        if(recipe==0) survival.fires.Add(structure.transform);
     }
 
     Rect Header => new Rect(Screen.width/SurvivalDisplay.Scale-263,15,248,49);
@@ -354,8 +440,7 @@ public sealed class Crafting : System.IDisposable
         toolsTab=IsTool(slot);
         if(!toolsTab) { Select(Building(slot)); return; }
         Select(-1);
-        message=player.Supplies.MakeTool(Tool(slot));
-        messageUntil=Time.time+1.7f;
+        StartOrder(slot);
     }
 
     public bool HandleInput()
@@ -454,7 +539,7 @@ public sealed class Crafting : System.IDisposable
         var bag=player.Supplies;
         var price=Price(slot);
         int wood=price.Twigs,stone=price.Stones;
-        float height=wood>0 && stone>0 ? 134 : 105;
+        float height=wood>0 && stone>0 ? 158 : 129;
         var r=new Rect(Mathf.Clamp(Cell(slot).center.x-126,15,Screen.width/SurvivalDisplay.Scale-267),Dock.y-height-9,252,height);
         SurvivalDisplay.Frame(r,Rim);
         RecipeIcon(slot,new Rect(r.x+12,r.y+8,29,29));
@@ -473,9 +558,11 @@ public sealed class Crafting : System.IDisposable
         }
         if(wood>0) Cost(0,"Ветки",wood,bag.Twigs);
         if(stone>0) Cost(1,"Камни",stone,bag.Stones);
-        string hint=Owned(slot) ? "Уже изготовлено" : !Affordable(slot) ? "Не хватает ресурсов"
-            : IsTool(slot) ? "ЛКМ · Изготовить" : "ЛКМ · Выбрать место";
-        Text(new Rect(r.x,r.yMax-30,r.width,26),hint,Owned(slot)||Affordable(slot)?Green:Red,small);
+        string duration=price.Seconds>0 ? $"Время · {price.Seconds:0.##} с" : "Мгновенно";
+        Text(new Rect(r.x,r.yMax-54,r.width,24),duration,Muted,small);
+        string reason=Blocked(slot);
+        string hint=reason ?? (IsTool(slot) ? "ЛКМ · Изготовить" : "ЛКМ · Выбрать место");
+        Text(new Rect(r.x,r.yMax-30,r.width,26),hint,reason==null || Owned(slot) ? Green : Red,small);
     }
 
     void DrawTab(bool tools)

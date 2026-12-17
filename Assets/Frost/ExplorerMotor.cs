@@ -38,10 +38,11 @@ public class ExplorerMotor : MonoBehaviour
     float retryIn;
     IEnumerator<bool> search;
     Transform blocked;
-    public bool Working => job!=Job.None;
-    public bool Waiting => Working && !Warming && !Walking && pending==null && !Harvest.Busy;
+    internal Crafting.Order Production => Craft?.Current(this);
+    public bool Working => job!=Job.None || Production!=null;
+    public bool Waiting => job!=Job.None && !Warming && !Walking && pending==null && !Harvest.Busy;
     public string TaskName => Warming ? (Walking ? "К костру" : "Греется") : WorkName;
-    public string WorkName => job switch
+    public string WorkName => Production?.Activity ?? job switch
     {
         Job.Berries => "Ягоды",
         Job.Logging => "Рубка",
@@ -157,7 +158,7 @@ public class ExplorerMotor : MonoBehaviour
         return true;
     }
 
-    void Stop()
+    internal void Stop()
     {
         SetJob(Job.None);
         FinishStep();
@@ -165,6 +166,7 @@ public class ExplorerMotor : MonoBehaviour
 
     void FinishStep()
     {
+        Craft?.Cancel(this);
         Harvest?.Cancel();
         pending=null;
         gathering=0;
@@ -283,7 +285,7 @@ public class ExplorerMotor : MonoBehaviour
 
     void ContinueJob(float dt)
     {
-        if(!Working || Walking || pending!=null || Harvest.Busy) return;
+        if(job==Job.None || Walking || pending!=null || Harvest.Busy) return;
         retryIn-=dt;
         if(retryIn>0) return;
         search??=FindWork().GetEnumerator();
@@ -356,7 +358,7 @@ public class ExplorerMotor : MonoBehaviour
         heatPath=null;
         stalled=0;
         // The original route starts far from the fire. Recalculate it from here.
-        if(corners==null && pending==null && !Harvest.Busy) return;
+        if(corners==null && pending==null && !Harvest.Busy && Production?.site==null) return;
         var goal=pending!=null ? pending.Position : corners!=null ? corners[corners.Length-1] : marker;
         corners=routes.Route(transform.position,goal);
         index=0;
@@ -398,7 +400,7 @@ public class ExplorerMotor : MonoBehaviour
         stalled=0;
         failedUntil=0;
         Harvest.HideTools();
-        if(corners==null && Harvest.Busy) marker=transform.position;
+        if(corners==null && (Harvest.Busy || Production?.site!=null)) marker=transform.position;
         search?.Dispose();
         search=null;
     }
@@ -469,5 +471,20 @@ public class ExplorerMotor : MonoBehaviour
         body.localPosition = rest + Vector3.up * (.045f * Mathf.Abs(angle)-.17f*bend);
         armR.localRotation=Quaternion.Euler(-46*bend,0,0)*armR.localRotation;
         if(!Warming) Harvest.Tick(dt);
+        if(!Warming && !Walking && Production is { } order)
+        {
+            if(order.site)
+            {
+                var direction=order.site.transform.position-transform.position;
+                direction.y=0;
+                if(direction.sqrMagnitude>.001f)
+                    transform.rotation=Quaternion.RotateTowards(transform.rotation,Quaternion.LookRotation(direction),900*dt);
+            }
+            float stroke=Mathf.Sin(order.elapsed*10);
+            armR.localRotation=Quaternion.Euler(45+30*stroke,0,0)*armR.localRotation;
+            armL.localRotation=Quaternion.Euler(32-12*stroke,0,0)*armL.localRotation;
+            body.localRotation=Quaternion.Euler(12+6*stroke,0,0)*torsoRest;
+            Craft.Advance(this,dt);
+        }
     }
 }
