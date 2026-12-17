@@ -5,11 +5,11 @@ using System.Collections.Generic;
 
 public sealed class Crafting : System.IDisposable
 {
-    readonly ExplorerMotor player;
+    ExplorerMotor player;
     readonly VikingSurvival survival;
     readonly ValleyRoutes routes;
     readonly Camera view;
-    readonly SurvivalDisplay hud;
+    SurvivalDisplay hud;
     readonly MeshCollider land;
     readonly Vector3 spawn;
     readonly string[] names={"Костёр","Деревянный пол","Стена","Грядка"};
@@ -149,6 +149,13 @@ public sealed class Crafting : System.IDisposable
         ghostTint=null;
         preview.SetActive(false);
     }
+    public bool IsOpen => open;
+
+    public void Bind(ExplorerMotor actor)
+    {
+        player=actor;
+        hud=actor.GetComponent<SurvivalDisplay>();
+    }
     public void Close()
     {
         if(preview) Object.Destroy(preview);
@@ -199,6 +206,10 @@ public sealed class Crafting : System.IDisposable
         var spawnOffset=spawn-p;
         if(Mathf.Abs(Vector3.Dot(spawnOffset,d))<half.x+.42f &&
            Mathf.Abs(Vector3.Dot(spawnOffset,rotation*Vector3.forward))<half.z+.42f)
+            return "Место возрождения";
+        var secondSpawn=player.Party.RecruitHome-p;
+        if(Mathf.Abs(Vector3.Dot(secondSpawn,d))<half.x+.42f &&
+           Mathf.Abs(Vector3.Dot(secondSpawn,rotation*Vector3.forward))<half.z+.42f)
             return "Место возрождения";
         if(player.Supplies.HasItem(p,rotation,half)) return "Сначала собери предмет";
         var bounds=new Vector3(half.x-.035f,1,half.z-.015f);

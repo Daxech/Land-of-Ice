@@ -19,6 +19,7 @@ public sealed class ResourceHarvest
     Node hover,target;
     float elapsed;
     public string Hint {get; private set;}
+    public bool Busy => target!=null;
     public float Progress => elapsed/1.8f;
     public Vector3 LabelPoint {get; private set;}
 
@@ -86,6 +87,7 @@ public sealed class ResourceHarvest
         float nearest=hit?contact.distance:100;
         foreach(var n in nodes)
         {
+            if(!n.root || !n.root.gameObject.activeInHierarchy) continue;
             if(hit && contact.collider==n.collider)
             {
                 hover=n;
@@ -152,7 +154,9 @@ public sealed class ResourceHarvest
     }
     public void Tick(float dt)
     {
-        if(target==null || player.Walking) return;
+        if(target==null) return;
+        if(!target.root || !target.root.gameObject.activeInHierarchy) { Cancel(); return; }
+        if(player.Walking) return;
         if(!InReach(target,player.transform.position)) { Cancel(); return; }
         var direction=target.collider.bounds.center-player.transform.position;
         direction.y=0;

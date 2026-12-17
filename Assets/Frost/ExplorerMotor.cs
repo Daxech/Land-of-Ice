@@ -21,6 +21,9 @@ public class ExplorerMotor : MonoBehaviour
     }
 
     ValleyRoutes routes;
+    public Settlement Party {get; private set;}
+    public bool Selected => !Party || Party.Selected==this;
+    public string TaskName => pending!=null ? pending.Name : Harvest!=null && Harvest.Busy ? "Добыча" : Walking ? "Идёт" : "Свободен";
     public ResourceHarvest Harvest {get; private set;}
     public Crafting Craft {get; private set;}
     public GroundSupplies Supplies {get; private set;}
@@ -41,11 +44,30 @@ public class ExplorerMotor : MonoBehaviour
     {
         view=Camera.main;
         hud=GetComponent<SurvivalDisplay>();
-        routes=new ValleyRoutes(controller);
         torsoRest=body.localRotation;
-        Supplies=gameObject.AddComponent<GroundSupplies>();
-        Supplies.Populate(routes,body.GetComponentInChildren<MeshRenderer>().sharedMaterial.shader);
-        Craft=new Crafting(this,routes,view,hud);
+        if(!Party)
+        {
+            // Copy only the original character, before adding settlement components or tools.
+            var second=Instantiate(this,transform.position,transform.rotation);
+            second.name="Eirik";
+            second.tag="Untagged";
+            second.enabled=false;
+            second.controller.enabled=false;
+            second.GetComponent<VikingSurvival>().enabled=false;
+            second.GetComponent<SurvivalDisplay>().enabled=false;
+            if(second.TryGetComponent<NorthWeather>(out var weather)) weather.enabled=false;
+            second.gameObject.SetActive(false);
+            routes=new ValleyRoutes(controller);
+            Supplies=gameObject.AddComponent<GroundSupplies>();
+            Supplies.Populate(routes,body.GetComponentInChildren<MeshRenderer>().sharedMaterial.shader);
+            Craft=new Crafting(this,routes,view,hud);
+            Party=gameObject.AddComponent<Settlement>();
+            second.Party=Party;
+            second.routes=routes;
+            second.Supplies=Supplies;
+            second.Craft=Craft;
+            Party.Setup(this,second,routes);
+        }
         Harvest=new ResourceHarvest(this,routes);
         ring=new Texture2D(96,96,TextureFormat.RGBA32,false);
         for(int y=0;y<96;y++)
@@ -98,21 +120,24 @@ public class ExplorerMotor : MonoBehaviour
     void OnDisable()
     {
         Stop();
-        Craft?.Close();
+        if(Selected) Craft?.Close();
         vertical=0;
         Hovered=null;
         if(body && Supplies) { body.localRotation=torsoRest; body.localPosition=rest; }
     }
     void OnDestroy()
     {
-        Craft?.Dispose();
+        if(TryGetComponent<Settlement>(out _))
+        {
+            Craft?.Dispose();
+            routes?.Dispose();
+        }
         Harvest?.Dispose();
-        routes?.Dispose();
         if(ring) Destroy(ring);
     }
     void OnGUI()
     {
-        if(Event.current.type!=EventType.Repaint || (!Walking && Time.time>=failedUntil) || !view) return;
+        if(!Selected || Event.current.type!=EventType.Repaint || (!Walking && Time.time>=failedUntil) || !view) return;
         var point=view.WorldToScreenPoint(marker);
         if(point.z<=0) return;
         float size=Mathf.Clamp(view.pixelHeight*.47f/view.orthographicSize,24,76);
@@ -121,8 +146,26 @@ public class ExplorerMotor : MonoBehaviour
         GUI.DrawTexture(new Rect(point.x-size/2,Screen.height-point.y-size*.41f,size,size*.82f),ring);
         GUI.color=old;
     }
+    internal void ApproachItem(GroundSupplies.Item item)
+    {
+        if(item.kind==GroundSupplies.Kind.Rescue && Supplies.Rations+Supplies.Berries==0)
+        {
+            Supplies.Notify("Сначала найди еду");
+            return;
+        }
+        var goal=item.Position;
+        BeginRoute(routes.Route(transform.position,goal),goal,item);
+    }
+
     void Update()
     {
+        if(!Selected || Party.ConsumedClick)
+        {
+            Hovered=null;
+            Harvest.Hover(view,Vector2.zero,false);
+            Tick(Time.deltaTime);
+            return;
+        }
         if(Craft.HandleInput())
         {
             Hovered=null;
@@ -140,8 +183,7 @@ public class ExplorerMotor : MonoBehaviour
             if(mouse.rightButton.wasPressedThisFrame) IssueOrder(point);
             else if(mouse.leftButton.wasPressedThisFrame && Hovered!=null && Hovered.Available)
             {
-                var goal=Hovered.Position;
-                BeginRoute(routes.Route(transform.position,goal),goal,Hovered);
+                ApproachItem(Hovered);
             }
             else if(mouse.leftButton.wasPressedThisFrame && Harvest.Hint!=null)
             {
@@ -172,7 +214,7 @@ public class ExplorerMotor : MonoBehaviour
             bend=Mathf.Sin(gathering*Mathf.PI/.48f);
             if(gathering>=.48f)
             {
-                Supplies.Collect(pending);
+                Supplies.Collect(pending,transform.position);
                 Hovered=null;
                 Stop();
             }

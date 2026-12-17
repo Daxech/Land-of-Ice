@@ -17,7 +17,7 @@ public sealed class VikingSurvival : MonoBehaviour
     public bool InSnow {get; private set;}
     public bool Dead => Health <= 0;
     public bool Chilled => Temperature < Freezing && !AtFire;
-    public readonly System.Collections.Generic.List<Transform> fires = new();
+    public System.Collections.Generic.List<Transform> fires {get; internal set;} = new();
 
     ExplorerMotor motor;
     Vector3 spawn;
@@ -26,8 +26,7 @@ public sealed class VikingSurvival : MonoBehaviour
     void Awake()
     {
         motor = GetComponent<ExplorerMotor>();
-        spawn = transform.position;
-        facing = transform.rotation;
+        SetHome();
     }
 
     void Update()
@@ -35,10 +34,10 @@ public sealed class VikingSurvival : MonoBehaviour
         var keyboard = Keyboard.current;
         if (Dead)
         {
-            if (keyboard != null && keyboard.rKey.wasPressedThisFrame) Respawn();
+            if (motor.Selected && keyboard != null && keyboard.rKey.wasPressedThisFrame) Respawn();
             return;
         }
-        Advance(Time.deltaTime, keyboard != null && keyboard.eKey.wasPressedThisFrame);
+        Advance(Time.deltaTime, motor.Selected && keyboard != null && keyboard.eKey.wasPressedThisFrame);
     }
 
     public void Advance(float dt, bool eat)
@@ -58,6 +57,12 @@ public sealed class VikingSurvival : MonoBehaviour
         float recovery = AtFire && Temperature >= Freezing && Hunger < 75 ? 3 : 0;
         Health = Mathf.Clamp(Health + (recovery-damage)*dt,0,100);
         if (Dead) motor.enabled = false;
+    }
+
+    internal void SetHome()
+    {
+        spawn=transform.position;
+        facing=transform.rotation;
     }
 
     public void Respawn()

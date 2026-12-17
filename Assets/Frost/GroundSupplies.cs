@@ -4,14 +4,16 @@ using UnityEngine.AI;
 
 public sealed class GroundSupplies : MonoBehaviour
 {
-    public enum Kind { Twig, Stone, Bush, Bed }
+    public enum Kind { Twig, Stone, Bush, Bed, Rescue }
     public sealed class Item
     {
         public Transform model;
         public Kind kind;
         public BerryBush bush;
-        public bool Available => model && (kind!=Kind.Bush || (bush && bush.isActiveAndEnabled && bush.IsRipe));
-        public string Name => kind==Kind.Bed ? "Посадить куст" : kind==Kind.Bush ? "Ягоды" : kind==Kind.Twig ? "Ветка" : "Камень";
+        public Settlement rescue;
+        public bool consumed;
+        public bool Available => !consumed && model && (kind!=Kind.Bush || (bush && bush.isActiveAndEnabled && bush.IsRipe));
+        public string Name => kind==Kind.Rescue ? "Помощь" : kind==Kind.Bed ? "Посадить куст" : kind==Kind.Bush ? "Ягоды" : kind==Kind.Twig ? "Ветка" : "Камень";
         public Vector3 Position => model.position;
     }
 
@@ -19,6 +21,21 @@ public sealed class GroundSupplies : MonoBehaviour
     public int Stones { get; private set; }
     public int Rations { get; private set; } = 3;
     public int Berries { get; private set; }
+
+    internal Item RegisterRescue(Settlement party)
+    {
+        var item=new Item{model=party.Recruit.transform,kind=Kind.Rescue,rescue=party};
+        items.Add(item);
+        return item;
+    }
+
+    internal bool GiveFood()
+    {
+        if(Berries>0) Berries--;
+        else if(Rations>0) Rations--;
+        else { Notify("Нужна еда"); return false; }
+        return true;
+    }
 
     public float Eat(float hunger)
     {
@@ -59,6 +76,7 @@ public sealed class GroundSupplies : MonoBehaviour
         var bush=Instantiate(bushPrefab,bed.model);
         bush.transform.localPosition=Vector3.up*.14f;
         bush.PlantInBed();
+        bed.consumed=true;
         items.Remove(bed);
         Berries--;
         Notify("Куст посажен");
@@ -143,10 +161,10 @@ public sealed class GroundSupplies : MonoBehaviour
         float score=float.PositiveInfinity;
         foreach(var item in items)
         {
-            var point=view.WorldToScreenPoint(item.Position+Vector3.up*(item.kind==Kind.Bush?.55f:.12f));
+            var point=view.WorldToScreenPoint(item.Position+Vector3.up*(item.kind==Kind.Rescue?.42f:item.kind==Kind.Bush?.55f:.12f));
             if(point.z<=0) continue;
             float distance=((Vector2)point-mouse).sqrMagnitude;
-            float radius=Mathf.Max(13,pixels*(item.kind==Kind.Bed?1f:item.kind==Kind.Bush?.87f:item.kind==Kind.Twig?.68f:.49f));
+            float radius=Mathf.Max(13,pixels*(item.kind==Kind.Rescue?1.14f:item.kind==Kind.Bed?1f:item.kind==Kind.Bush?.87f:item.kind==Kind.Twig?.68f:.49f));
             if(distance<=radius*radius && distance<score) { score=distance; best=item; }
         }
         return best;
@@ -203,9 +221,15 @@ public sealed class GroundSupplies : MonoBehaviour
         return false;
     }
 
-    public void Collect(Item item)
+    public void Collect(Item item,Vector3 actorPosition)
     {
-        if(!item.Available || (item.Position-transform.position).sqrMagnitude>1.44f) return;
+        if(!item.Available || (item.Position-actorPosition).sqrMagnitude>1.44f) return;
+        if(item.kind==Kind.Rescue)
+        {
+            item.rescue.Rescue();
+            if(item.rescue.Joined) { item.consumed=true; items.Remove(item); }
+            return;
+        }
         if(item.kind==Kind.Bed) { Plant(item); return; }
         if(item.kind==Kind.Bush)
         {
@@ -215,6 +239,7 @@ public sealed class GroundSupplies : MonoBehaviour
             return;
         }
         if(!items.Remove(item)) return;
+        item.consumed=true;
         if(item.kind==Kind.Twig) Twigs++;
         else Stones++;
         Notify("+1  "+item.Name);

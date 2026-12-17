@@ -65,12 +65,12 @@ public sealed class SurvivalDisplay : MonoBehaviour
     {
         float height = stats.Hunger>=85 ? 270 : 232;
         var p=new Vector2(mouse.x,Screen.height-mouse.y)/Scale;
-        return new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
+        return (motor.Party && motor.Party.Covers(mouse)) || new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
     }
 
     void OnGUI()
     {
-        if(Event.current.type!=EventType.Repaint) return;
+        if(!motor.Selected || Event.current.type!=EventType.Repaint) return;
         if(text==null)
         {
             text=new GUIStyle(GUI.skin.label){fontSize=15,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,padding=new RectOffset()};
@@ -133,7 +133,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
                 Box(left,top,206,30,Panel,7);
                 Label(new Rect(left,top,206,30),work.Hint,center,Amber);
             }
-            if(motor.Hovered!=null && motor.Hovered.model)
+            if(motor.Hovered!=null && motor.Hovered.model && !motor.Hovered.consumed && motor.Hovered.kind!=GroundSupplies.Kind.Rescue)
             {
                 var pos=Camera.main.WorldToScreenPoint(motor.Hovered.Position);
                 var item=motor.Hovered;
@@ -155,6 +155,42 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Box(w/2-155,h/2-47,310,94,Panel,12);
             Label(new Rect(w/2-155,h/2-32,310,26),"Ты погиб",center,Red);
             Label(new Rect(w/2-155,h/2+4,310,26),"[R] Возродиться",center,Color.white);
+        }
+        var party=motor.Party;
+        if(party && party.Joined)
+        {
+            for(int i=0;i<2;i++)
+            {
+                var member=party.Member(i);
+                var state=party.Stats(i);
+                Rect card=party.Card(i);
+                var color=member.Selected ? Amber : Blue;
+                var name=i==0 ? "Викинг" : "Эйрик";
+                var task=state.Dead ? "Погиб" : member.TaskName;
+                Box(card.x,card.y,card.width,card.height,member.Selected ? Amber : Track,9);
+                Box(card.x+2,card.y+2,card.width-4,card.height-4,Panel,7);
+                Label(new Rect(card.x,card.y+3,card.width,22),name+" · "+task,center,color);
+                string status=state.Dead ? "Выбрать и нажать R" :
+                    $"HP {Mathf.CeilToInt(state.Health)}   Голод {Mathf.FloorToInt(state.Hunger)}%";
+                Label(new Rect(card.x,card.y+24,card.width,22),status,center,
+                    state.Dead || state.Chilled || state.Hunger>=85 ? Red : Color.white);
+            }
+            float mid=Screen.width/scale*.5f;
+            Box(mid-85,Screen.height/scale-94,170,24,Panel,7);
+            Label(new Rect(mid-85,Screen.height/scale-94,170,24),"Tab · Переключить",center,Amber);
+            var point=Camera.main.WorldToScreenPoint(motor.transform.position+Vector3.up*2.35f);
+            if(point.z>0 && !stats.Dead)
+            {
+                float x=point.x/scale-37,y=(Screen.height-point.y)/scale-22;
+                Box(x,y,74,22,Panel,7);
+                Label(new Rect(x,y,74,22),motor==party.Recruit?"Эйрик":"Викинг",center,Amber);
+            }
+        }
+        else if(party && !stats.Dead && !motor.Craft.IsOpen)
+        {
+            var r=party.HelpLabel();
+            Box(r.x,r.y,r.width,r.height,Panel,8);
+            Label(r,bag.Rations+bag.Berries>0 ? "ЛКМ · Спасти за 1 порцию еды" : "Без сознания · Нужна еда",center,Amber);
         }
         GUI.matrix=previous;
         GUI.color=tint;
