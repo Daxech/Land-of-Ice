@@ -20,10 +20,12 @@ public sealed class ResourceHarvest
     internal Node Hovered => hover;
     internal Transform Target => target?.root;
     internal IEnumerable<Node> Nodes => nodes;
+    const float HarvestSeconds=10.8f;
+    const float SwingSeconds=.6f;
     float elapsed;
     public string Hint {get; private set;}
     public bool Busy => target!=null;
-    public float Progress => elapsed/1.8f;
+    public float Progress => elapsed/HarvestSeconds;
     public Vector3 LabelPoint {get; private set;}
 
     public ResourceHarvest(ExplorerMotor motor, ValleyRoutes navigation)
@@ -166,7 +168,7 @@ public sealed class ResourceHarvest
             player.transform.rotation=Quaternion.RotateTowards(player.transform.rotation,Quaternion.LookRotation(direction),900*dt);
         elapsed+=dt;
         (target.tree?axe:pick).SetActive(true);
-        float stroke=Mathf.Sin(Progress*6*Mathf.PI);
+        float stroke=Mathf.Sin(elapsed*2*Mathf.PI/SwingSeconds);
         player.armR.localRotation=Quaternion.Euler(52+46*stroke,0,0)*player.armR.localRotation;
         player.body.localRotation=Quaternion.Euler(10+8*stroke,0,0)*player.body.localRotation;
         if(Progress<1) return;

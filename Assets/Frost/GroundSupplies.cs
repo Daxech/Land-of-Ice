@@ -220,8 +220,8 @@ public sealed class GroundSupplies : MonoBehaviour
 
     public void Harvest(bool tree)
     {
-        if(tree) Twigs+=5; else Stones+=4;
-        Notify(tree ? "+5 веток" : "+4 камня");
+        if(tree) Twigs++; else Stones++;
+        Notify(tree ? "+1 ветка" : "+1 камень");
     }
 
     public bool TrySpendTwigs(int amount)
