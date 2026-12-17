@@ -197,15 +197,22 @@ public sealed class GroundSupplies : MonoBehaviour
     public bool HasHoe { get; private set; }
     public enum Tool { Axe, Pick, Hoe }
     public bool Owns(Tool tool) => tool==Tool.Hoe ? HasHoe : tool==Tool.Axe ? HasAxe : HasPick;
-    public static int StoneCost(Tool tool) => tool==Tool.Pick ? 2 : 1;
-    public const int ToolTwigs=2;
+    internal CraftingSettings Recipes { get; private set; }
+
+    void Awake()
+    {
+        Recipes=Resources.Load<CraftingSettings>("CraftingSettings");
+        if(!Recipes)
+        {
+            Debug.LogWarning("CraftingSettings не найден. Используются стандартные цены.");
+            Recipes=ScriptableObject.CreateInstance<CraftingSettings>();
+        }
+    }
 
     public string MakeTool(Tool tool)
     {
         if(Owns(tool)) return "Уже изготовлено";
-        if(Twigs<ToolTwigs || Stones<StoneCost(tool)) return "Не хватает ресурсов";
-        Twigs-=ToolTwigs;
-        Stones-=StoneCost(tool);
+        if(!TrySpend(Recipes.ForTool(tool))) return "Не хватает ресурсов";
         if(tool==Tool.Hoe) { HasHoe=true; return "Мотыга готова"; }
         if(tool==Tool.Axe) { HasAxe=true; return "Топор готов"; }
         HasPick=true;
@@ -225,10 +232,13 @@ public sealed class GroundSupplies : MonoBehaviour
         Notify($"{resource} +{amount}");
     }
 
-    public bool TrySpendTwigs(int amount)
+    internal bool CanAfford(CraftingSettings.Cost cost) => Twigs>=cost.Twigs && Stones>=cost.Stones;
+
+    internal bool TrySpend(CraftingSettings.Cost cost)
     {
-        if(amount<=0 || Twigs<amount) return false;
-        Twigs-=amount;
+        if(!CanAfford(cost)) return false;
+        Twigs-=cost.Twigs;
+        Stones-=cost.Stones;
         return true;
     }
 

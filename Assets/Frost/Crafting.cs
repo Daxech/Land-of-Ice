@@ -13,7 +13,7 @@ public sealed class Crafting : System.IDisposable
     readonly MeshCollider land;
     readonly Vector3 spawn;
     readonly string[] names={"Костёр","Деревянный пол","Стена","Грядка"};
-    readonly int[] price={3,2,3,0};
+    CraftingSettings Recipes => player.Supplies.Recipes;
     const int Bed=3;
     int RecipeCount => player.Supplies.HasHoe ? 7 : 6;
     readonly List<Material> materials=new();
@@ -229,14 +229,16 @@ public sealed class Crafting : System.IDisposable
             }
             return "Место занято";
         }
-        if(player.Supplies.Twigs<price[selected]) return "Не хватает веток";
+        var cost=Recipes.ForBuilding(selected);
+        if(player.Supplies.Twigs<cost.Twigs) return "Не хватает веток";
+        if(player.Supplies.Stones<cost.Stones) return "Не хватает камней";
         return null;
     }
 
     void Build()
     {
         if(selected==Bed && !player.Supplies.HasHoe) return;
-        if(price[selected]>0 && !player.Supplies.TrySpendTwigs(price[selected])) return;
+        if(!player.Supplies.TrySpend(Recipes.ForBuilding(selected))) return;
         PlaceStructure(preview.transform.position,preview.transform.rotation,false,0);
         Physics.SyncTransforms();
         message=names[selected]+"  ·  Готово";
@@ -416,10 +418,9 @@ public sealed class Crafting : System.IDisposable
         else GUI.DrawTextureWithTexCoords(rect,buildings,new Rect((Building(slot)+.01f)/4,.01f,.245f,.98f));
     }
 
-    int Twigs(int slot) => IsTool(slot) ? GroundSupplies.ToolTwigs : price[Building(slot)];
-    int Stones(int slot) => IsTool(slot) ? GroundSupplies.StoneCost(Tool(slot)) : 0;
+    CraftingSettings.Cost Price(int slot) => IsTool(slot) ? Recipes.ForTool(Tool(slot)) : Recipes.ForBuilding(Building(slot));
     bool Owned(int slot) => IsTool(slot) && player.Supplies.Owns(Tool(slot));
-    bool Affordable(int slot) => player.Supplies.Twigs>=Twigs(slot) && player.Supplies.Stones>=Stones(slot);
+    bool Affordable(int slot) => player.Supplies.CanAfford(Price(slot));
     string NameOf(int slot) => IsTool(slot) ? toolNames[slot-FirstTool] : names[Building(slot)];
 
     void Tile(int slot,bool hover)
@@ -451,27 +452,26 @@ public sealed class Crafting : System.IDisposable
     void Tooltip(int slot)
     {
         var bag=player.Supplies;
-        int wood=Twigs(slot),stone=Stones(slot);
-        float height=wood==0 ? 75 : stone==0 ? 105 : 134;
+        var price=Price(slot);
+        int wood=price.Twigs,stone=price.Stones;
+        float height=wood>0 && stone>0 ? 134 : 105;
         var r=new Rect(Mathf.Clamp(Cell(slot).center.x-126,15,Screen.width/SurvivalDisplay.Scale-267),Dock.y-height-9,252,height);
         SurvivalDisplay.Frame(r,Rim);
         RecipeIcon(slot,new Rect(r.x+12,r.y+8,29,29));
         Text(new Rect(r.x+44,r.y+6,200,32),NameOf(slot),Gold,title);
         SurvivalDisplay.Box(r.x+12,r.y+41,r.width-24,1,Rim,0);
-        if(wood==0)
-        {
+        if(wood==0 && stone==0)
             Text(new Rect(r.x,r.y+43,r.width,29),"Бесплатно",Green);
-            return;
-        }
+        int row=0;
         void Cost(int index,string name,int need,int have)
         {
-            float y=r.y+46+index*29;
+            float y=r.y+46+row++*29;
             hud.Icon(index,new Rect(r.x+12,y,23,23));
             Text(new Rect(r.x+35,y,75,24),name,Ivory);
             Text(new Rect(r.x+110,y,62,24),"Нужно "+need,Ivory,small);
             Text(new Rect(r.x+173,y,73,24),"Есть "+have,have>=need?Green:Red,small);
         }
-        Cost(0,"Ветки",wood,bag.Twigs);
+        if(wood>0) Cost(0,"Ветки",wood,bag.Twigs);
         if(stone>0) Cost(1,"Камни",stone,bag.Stones);
         string hint=Owned(slot) ? "Уже изготовлено" : !Affordable(slot) ? "Не хватает ресурсов"
             : IsTool(slot) ? "ЛКМ · Изготовить" : "ЛКМ · Выбрать место";
