@@ -30,10 +30,15 @@ public sealed class Crafting : System.IDisposable
     float messageUntil;
     static readonly Color Ink=new Color32(16,25,34,244), Gold=new Color32(255,194,88,255);
     static readonly Color Green=new Color32(135,236,163,255), Red=new Color32(255,131,112,255);
-    GUIStyle label;
+    static readonly Color Rim=new Color32(149,122,82,255), Slate=new Color32(38,54,66,255);
+    static readonly Color Ivory=new Color32(255,239,209,255), Muted=new Color32(183,200,209,255);
+    static readonly string[] toolNames={"Топор","Кирка","Мотыга"};
+    readonly Texture2D buildings;
+    GUIStyle label,small,title;
 
     public Crafting(ExplorerMotor motor, ValleyRoutes navigation, Camera camera, SurvivalDisplay display)
     {
+        buildings=Resources.Load<Texture2D>("BuildIcons");
         player=motor;
         survival=motor.GetComponent<VikingSurvival>();
         routes=navigation;
@@ -255,9 +260,49 @@ public sealed class Crafting : System.IDisposable
         messageUntil=Time.time+1.1f;
     }
 
-    Rect Header => new Rect(Screen.width/SurvivalDisplay.Scale-263,15,248,39);
-    public bool OverHeader(Vector2 point) => Header.Contains(point);
-    Rect Row(int i) => new Rect(Header.x,60+i*39,248,36);
+    Rect Header => new Rect(Screen.width/SurvivalDisplay.Scale-263,15,248,49);
+    const int FirstTool=3, GardenSlot=6;
+    static bool IsTool(int slot) => slot>=FirstTool && slot<GardenSlot;
+    static GroundSupplies.Tool Tool(int slot) => (GroundSupplies.Tool)(slot-FirstTool);
+    static int Building(int slot) => slot==GardenSlot ? Bed : slot;
+    int BuildingCount => RecipeCount-toolNames.Length;
+    float Pitch => Mathf.Clamp((Screen.width/SurvivalDisplay.Scale-350)/7,55,79);
+    Rect Dock
+    {
+        get
+        {
+            float w=Screen.width/SurvivalDisplay.Scale;
+            float width=Pitch*7+40;
+            return new Rect(Mathf.Max(303,(w-width)*.5f),Screen.height/SurvivalDisplay.Scale-155,width,140);
+        }
+    }
+
+    Rect Cell(int slot)
+    {
+        var dock=Dock;
+        bool tool=IsTool(slot);
+        float column=tool ? 4+slot-FirstTool : Building(slot)+(4-BuildingCount)*.5f;
+        float side=Pitch-7;
+        return new Rect(dock.x+14+column*Pitch+(tool?19:0),dock.y+69-side/2,side,side);
+    }
+
+    int RecipeAt(Vector2 point)
+    {
+        for(int i=0;i<RecipeCount;i++)
+            if(Cell(i).Contains(point)) return i;
+        return -1;
+    }
+
+    public bool Covers(Vector2 point) => Header.Contains(point) || (open && Dock.Contains(point));
+
+    void Choose(int slot)
+    {
+        if(slot<0 || slot>=RecipeCount) return;
+        if(!IsTool(slot)) { Select(Building(slot)); return; }
+        Select(-1);
+        message=player.Supplies.MakeTool(Tool(slot));
+        messageUntil=Time.time+1.7f;
+    }
 
     public bool HandleInput()
     {
@@ -272,25 +317,17 @@ public sealed class Crafting : System.IDisposable
             return true;
         }
         if(!open) return Header.Contains(cursor) && click;
-        for(int i=0;i<RecipeCount;i++)
+        int slot=click ? RecipeAt(cursor) : -1;
+        for(int i=0;k!=null && i<RecipeCount;i++)
+            if(k[(Key)((int)Key.Digit1+i)].wasPressedThisFrame) slot=i;
+        if(slot>=0)
         {
-            if((click && Row(i).Contains(cursor)) || (k!=null && k[(Key)((int)Key.Digit1+i)].wasPressedThisFrame))
-            {
-                if(i<3) Select(i);
-                else if(i==6) Select(Bed);
-                else
-                {
-                    Select(-1);
-                    message=player.Supplies.MakeTool((GroundSupplies.Tool)(i-3));
-                    messageUntil=Time.time+1.7f;
-                }
-                return true;
-            }
+            Choose(slot);
+            return true;
         }
         if(selected<0) return true;
         if(k!=null && k.rKey.wasPressedThisFrame && selected==2) rotated=!rotated;
-        if(mouse==null || hud.Covers(mouse.position.ReadValue()) || !view.pixelRect.Contains(mouse.position.ReadValue())
-            || new Rect(Header.x,15,248,Row(RecipeCount+1).yMax-15).Contains(cursor))
+        if(mouse==null || hud.Covers(mouse.position.ReadValue()) || !view.pixelRect.Contains(mouse.position.ReadValue()))
         {
             preview.SetActive(false);
             message=null;
@@ -313,37 +350,111 @@ public sealed class Crafting : System.IDisposable
         return true;
     }
 
+    void Text(Rect rect,string value,Color color,GUIStyle style=null)
+    {
+        style??=label;
+        style.normal.textColor=color;
+        GUI.Label(rect,value,style);
+    }
+
+    void RecipeIcon(int slot,Rect rect)
+    {
+        if(IsTool(slot)) hud.Icon(6+slot-FirstTool,rect);
+        else GUI.DrawTextureWithTexCoords(rect,buildings,new Rect((Building(slot)+.01f)/4,.01f,.245f,.98f));
+    }
+
+    int Twigs(int slot) => IsTool(slot) ? GroundSupplies.ToolTwigs : price[Building(slot)];
+    int Stones(int slot) => IsTool(slot) ? GroundSupplies.StoneCost(Tool(slot)) : 0;
+    bool Owned(int slot) => IsTool(slot) && player.Supplies.Owns(Tool(slot));
+    bool Affordable(int slot) => player.Supplies.Twigs>=Twigs(slot) && player.Supplies.Stones>=Stones(slot);
+    string NameOf(int slot) => IsTool(slot) ? toolNames[slot-FirstTool] : names[Building(slot)];
+
+    void Tile(int slot,bool hover)
+    {
+        Rect r=Cell(slot);
+        bool chosen=!IsTool(slot) && selected==Building(slot);
+        bool owned=Owned(slot);
+        var edge=chosen ? Gold : hover ? Ivory : owned ? Green : new Color32(75,93,105,255);
+        SurvivalDisplay.Box(r.x,r.y,r.width,r.height,edge,7);
+        float b=chosen || hover ? 2 : 1;
+        Color fill=chosen ? new Color32(96,68,35,255) : hover ? new Color32(62,86,99,255) : (Color32)Slate;
+        SurvivalDisplay.Box(r.x+b,r.y+b,r.width-2*b,r.height-2*b,fill,6);
+        float size=r.width*.75f;
+        RecipeIcon(slot,new Rect(r.center.x-size/2,r.center.y-size/2-2,size,size));
+        SurvivalDisplay.Box(r.x+3,r.yMax-21,18,18,Ink,5);
+        Text(new Rect(r.x+3,r.yMax-22,18,18),(slot+1).ToString(),Ivory,small);
+        if(owned)
+        {
+            SurvivalDisplay.Box(r.xMax-40,r.yMax-21,37,18,Ink,5);
+            Text(new Rect(r.xMax-40,r.yMax-22,37,18),"Есть",Green,small);
+        }
+        else
+        {
+            SurvivalDisplay.Box(r.xMax-16,r.yMax-16,13,13,Ink,7);
+            SurvivalDisplay.Box(r.xMax-13,r.yMax-13,7,7,Affordable(slot)?Green:Red,4);
+        }
+    }
+
+    void Tooltip(int slot)
+    {
+        var bag=player.Supplies;
+        int wood=Twigs(slot),stone=Stones(slot);
+        float height=wood==0 ? 75 : stone==0 ? 105 : 134;
+        var r=new Rect(Mathf.Clamp(Cell(slot).center.x-126,15,Screen.width/SurvivalDisplay.Scale-267),Dock.y-height-9,252,height);
+        SurvivalDisplay.Frame(r,Rim);
+        RecipeIcon(slot,new Rect(r.x+12,r.y+8,29,29));
+        Text(new Rect(r.x+44,r.y+6,200,32),NameOf(slot),Gold,title);
+        SurvivalDisplay.Box(r.x+12,r.y+41,r.width-24,1,Rim,0);
+        if(wood==0)
+        {
+            Text(new Rect(r.x,r.y+43,r.width,29),"Бесплатно",Green);
+            return;
+        }
+        void Cost(int index,string name,int need,int have)
+        {
+            float y=r.y+46+index*29;
+            hud.Icon(index,new Rect(r.x+12,y,23,23));
+            Text(new Rect(r.x+35,y,75,24),name,Ivory);
+            Text(new Rect(r.x+110,y,62,24),"Нужно "+need,Ivory,small);
+            Text(new Rect(r.x+173,y,73,24),"Есть "+have,have>=need?Green:Red,small);
+        }
+        Cost(0,"Ветки",wood,bag.Twigs);
+        if(stone>0) Cost(1,"Камни",stone,bag.Stones);
+        string hint=Owned(slot) ? "Уже изготовлено" : !Affordable(slot) ? "Не хватает ресурсов"
+            : IsTool(slot) ? "ЛКМ · Изготовить" : "ЛКМ · Выбрать место";
+        Text(new Rect(r.x,r.yMax-30,r.width,26),hint,Owned(slot)||Affordable(slot)?Green:Red,small);
+    }
+
     public void Draw()
     {
-        label??=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=14,alignment=TextAnchor.MiddleCenter};
-        void Button(Rect r,string value,Color color,bool active=false)
-        {
-            GUI.DrawTexture(r,Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,active?new Color32(49,75,79,250):Ink,0,7);
-            label.normal.textColor=color;
-            GUI.Label(r,value,label);
-        }
-        Button(Header,open?"[B]  Закрыть крафт":"[B]  Крафт и стройка",Gold);
+        label??=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=14,alignment=TextAnchor.MiddleCenter,padding=new RectOffset()};
+        small??=new GUIStyle(label){fontSize=13};
+        title??=new GUIStyle(label){fontSize=16};
+        Rect header=Header;
+        SurvivalDisplay.Frame(header,open||header.Contains(cursor)?Gold:Rim);
+        RecipeIcon(0,new Rect(header.x+12,header.y+8,32,32));
+        Text(new Rect(header.x+41,header.y,161,49),open?"Закрыть меню":"Крафт и стройка",Gold);
+        SurvivalDisplay.Box(header.xMax-41,header.y+10,29,29,Slate,6);
+        Text(new Rect(header.xMax-41,header.y+10,29,29),"B",Ivory);
         if(!open) return;
-        for(int i=0;i<3;i++)
-            Button(Row(i),$"[{i+1}]  {names[i]}   ·   {price[i]} ветки",player.Supplies.Twigs>=price[i]?Color.white:Red,selected==i||Row(i).Contains(cursor));
-        for(int i=3;i<6;i++)
-        {
-            var tool=(GroundSupplies.Tool)(i-3);
-            var bag=player.Supplies;
-            int cost=GroundSupplies.StoneCost(tool);
-            bool owned=bag.Owns(tool);
-            string title=i==3?"Топор":i==4?"Кирка":"Мотыга";
-            string priceText=owned?(i==3?"Готов":"Готова"):$"{GroundSupplies.ToolTwigs} ветки, {cost} "+(cost==1?"камень":"камня");
-            bool enough=bag.Twigs>=GroundSupplies.ToolTwigs && bag.Stones>=cost;
-            Button(Row(i),$"[{i+1}] {title}  ·  {priceText}",owned?Green:enough?Color.white:Red,Row(i).Contains(cursor));
-        }
-        if(player.Supplies.HasHoe)
-            Button(Row(6),"[7]  Грядка   ·   Бесплатно",Green,selected==Bed||Row(6).Contains(cursor));
+
+        Rect dock=Dock;
+        SurvivalDisplay.Frame(dock,Rim);
+        float divider=dock.x+20+Pitch*4;
+        SurvivalDisplay.Box(divider,dock.y+11,1,93,Rim,0);
+        Text(new Rect(dock.x,dock.y+5,divider-dock.x,24),"СТРОИТЕЛЬСТВО",Gold,small);
+        Text(new Rect(divider,dock.y+5,dock.xMax-divider,24),"ИНСТРУМЕНТЫ",Gold,small);
+        int hover=RecipeAt(cursor);
+        for(int i=0;i<RecipeCount;i++) Tile(i,hover==i);
+        var footer=new Rect(dock.x+9,dock.yMax-31,dock.width-18,24);
         if(selected>=0)
         {
-            Button(Row(RecipeCount),message??"ЛКМ  ·  Построить",message==null?Green:Red);
-            Button(Row(RecipeCount+1),selected==2?"R  ·  Поворот     ПКМ  ·  Отмена":"ПКМ  ·  Отмена",Gold);
+            string hint=message??(names[selected]+"  ·  ЛКМ — построить");
+            if(selected==2) hint+="  ·  R — повернуть";
+            Text(footer,hint,message==null?Ivory:Red,small);
         }
-        else if(Time.time<messageUntil) Button(Row(RecipeCount),message,Green);
+        else if(Time.time<messageUntil) Text(footer,message,Green);
+        else Text(footer,"Наведите на рецепт   ·   Esc или ПКМ — закрыть",Muted,small);
+        if(hover>=0) Tooltip(hover);
     }
 }

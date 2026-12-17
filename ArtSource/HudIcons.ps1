@@ -133,3 +133,64 @@ foreach($y in 14,29,44){Add-Facet '98daff' "64 $y 82 $y 82 $($y+6) 64 $($y+6)"}
 $canvas.Save((Join-Path $PSScriptRoot '../Assets/Frost/Resources/HudIcons.png'),[Drawing.Imaging.ImageFormat]::Png)
 $paint.Dispose()
 $canvas.Dispose()
+# Buildings, in recipe order: campfire, floor, wall, raised garden bed.
+$canvas=[Drawing.Bitmap]::new(512,128)
+$paint=[Drawing.Graphics]::FromImage($canvas)
+$paint.SmoothingMode='AntiAlias'
+Set-TileOrigin 0
+foreach($point in @(@(15,70),@(33,63),@(64,61),@(83,69),@(88,80),@(55,88),@(30,88),@(11,82))){
+    $x,$y=$point
+    Add-Gem '52617b' $x $y 9
+    Add-Gem 'afc3d6' ($x-1) ($y-3) 7
+}
+Add-Facet '70341e' '11 71 16 59 87 76 79 92 12 82'
+Add-Facet 'da7835' '11 71 16 59 87 76 77 84'
+Add-Facet '994820' '12 80 80 55 89 70 23 95'
+Add-Facet 'f39a4c' '12 80 80 55 84 61 24 87'
+foreach($x in 20,81) {
+    Add-Gem 'ffd287' $x 86 8
+    Add-Gem 'a6542b' $x 86 4
+}
+Add-Facet 'cf3224' '19 53 24 29 36 42 46 28 44 3 65 21 68 39 80 27 82 56 70 73 46 80 26 70'
+Add-Facet 'ff741c' '22 53 24 29 39 47 51 24 44 3 61 18 68 54 80 27 75 58 59 75 33 69'
+Add-Facet 'ffc32d' '30 58 43 50 54 25 61 49 69 44 66 66 51 78 35 71'
+Add-Facet 'fff4a8' '42 69 52 47 59 63 55 73 48 78'
+Set-TileOrigin 1
+Add-Facet '753d28' '3 45 52 19 97 43 97 58 49 86 3 61'
+Add-Facet 'ac6238' '3 45 49 71 49 86 3 61'
+Add-Facet 'ffcb79' '3 45 52 19 97 43 49 72'
+for($i=0;$i -lt 5;$i++){
+    $x=4+9*$i; $y=46+5*$i
+    Add-Facet @('d48a4a','ebb167','c97c40','efb268','db8a43')[$i] "$x $y $($x+48) $($y-26) $($x+55) $($y-22) $($x+7) $($y+4)"
+    Add-Facet '7a4128' "$($x+7) $($y+4) $($x+55) $($y-22) $($x+57) $($y-21) $($x+9) $($y+5)"
+    Add-Gem '663d29' ($x+10) ($y-1) 1.6
+}
+Set-TileOrigin 2
+Add-Facet '6e3b2c' '7 22 82 7 93 13 93 79 15 96 7 90'
+for($i=0;$i -lt 6;$i++){
+    $x=9+13*$i; $y=24-3*$i
+    Add-Facet @('bb6838','d28b52','c77c40','e69a54','cc7941','e39b5d')[$i] "$x $y $($x+11) $($y-2) $($x+11) $($y+67) $x $($y+70)"
+    Add-Facet 'ffcb79' "$x $y $($x+11) $($y-2) $($x+5) $($y-6) $($x-5) $($y-4)"
+}
+foreach($y in 34,78){
+    Add-Facet '904723' "7 $y 94 $($y-19) 94 $($y-7) 7 $($y+12)"
+    Add-Facet 'ffe09c' "7 $y 94 $($y-19) 94 $($y-16) 7 $($y+3)"
+    Add-Gem '442b23' 14 ($y+5) 2
+    Add-Gem '442b23' 85 ($y-10) 2
+}
+Add-Facet 'f5b266' '15 79 79 23 86 29 22 85'
+Set-TileOrigin 3
+Add-Facet '7a422d' '3 54 50 30 97 51 97 72 49 96 3 74'
+Add-Facet 'df8846' '3 54 49 77 49 96 3 74'
+Add-Facet 'ffc274' '3 54 50 30 97 51 49 78'
+Add-Facet '633729' '12 54 50 35 88 51 49 71'
+foreach($x in 28,50,72){
+    $y=57
+    if($x -eq 50){$y=42}
+    Add-Facet '81c23d' "$x $y $($x-2) $($y-10) $($x-14) $($y-14) $($x-17) $($y-27) $($x-4) $($y-23) $x $($y-15) $($x+5) $($y-28) $($x+19) $($y-30) $($x+14) $($y-17) $($x+3) $($y-11) $($x+2) $y"
+    Add-Facet 'cbef62' "$x $($y-15) $($x+5) $($y-28) $($x+19) $($y-30)"
+    Add-Facet '408339' "$x $($y-10) $($x-14) $($y-14) $($x-17) $($y-27)"
+}
+$canvas.Save((Join-Path $PSScriptRoot '../Assets/Frost/Resources/BuildIcons.png'),[Drawing.Imaging.ImageFormat]::Png)
+$paint.Dispose()
+$canvas.Dispose()

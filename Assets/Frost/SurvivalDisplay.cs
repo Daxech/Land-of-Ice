@@ -25,14 +25,14 @@ public sealed class SurvivalDisplay : MonoBehaviour
         atlas=Resources.Load<Texture2D>("HudIcons");
     }
 
-    void Icon(int id,Rect rect)
+    internal void Icon(int id,Rect rect)
     {
         // Six columns, two rows. Inset the UVs to avoid bleeding from adjacent tiles.
         var uv=new Rect((id%6+.01f)/6,(1-id/6+.01f)/2,.98f/6,.98f/2);
         GUI.DrawTextureWithTexCoords(rect,atlas,uv);
     }
 
-    static void Box(float x,float y,float w,float h,Color color,float radius=4)
+    internal static void Box(float x,float y,float w,float h,Color color,float radius=4)
     {
         if (w>0) GUI.DrawTexture(new Rect(x,y,w,h),Texture2D.whiteTexture,ScaleMode.StretchToFill,true,0,color,0,radius);
     }
@@ -41,7 +41,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
         style.normal.textColor=tint;
         GUI.Label(rect,value,style);
     }
-    static void Frame(Rect r,Color edge)
+    internal static void Frame(Rect r,Color edge)
     {
         Box(r.x,r.y+3,r.width,r.height,new Color(0,0,0,.26f),9);
         Box(r.x,r.y,r.width,r.height,edge,9);
@@ -70,10 +70,10 @@ public sealed class SurvivalDisplay : MonoBehaviour
     {
         var p=ScreenToHud(mouse);
         float bottom=Screen.height/Scale;
-        if(new Rect(Screen.width/Scale-247,bottom-(motor.Working ? 81 : 46),232,motor.Working ? 66 : 31).Contains(p)) return true;
+        if(motor.Craft!=null && !motor.Craft.IsOpen && new Rect(Screen.width/Scale-247,bottom-(motor.Working ? 81 : 46),232,motor.Working ? 66 : 31).Contains(p)) return true;
         if(Stock.Contains(p) || Tools.Contains(p) || Vitals.Contains(p)) return true;
         if(new Rect(15,Vitals.y-NoticeHeight(),275,NoticeHeight()).Contains(p)) return true;
-        return motor.Craft!=null && motor.Craft.OverHeader(p);
+        return motor.Craft!=null && motor.Craft.Covers(p);
     }
 
     public bool Covers(Vector2 mouse) => PanelAt(mouse) || (motor.Party && motor.Party.Covers(mouse));
@@ -228,7 +228,10 @@ public sealed class SurvivalDisplay : MonoBehaviour
         }
         if(!stats.Dead)
         {
-            motor.Craft?.Draw();
+            motor.Craft.Draw();
+        }
+        if(!stats.Dead && !motor.Craft.IsOpen)
+        {
             float x=Screen.width/scale-247;
             float y=Screen.height/scale-46;
             Box(x,y,232,31,Panel,8);
@@ -247,7 +250,7 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Label(new Rect(w/2-155,h/2-32,310,26),"Ты погиб",center,Red);
             Label(new Rect(w/2-155,h/2+4,310,26),"[R] Возродиться",center,Color.white);
         }
-        if(party && party.Joined)
+        if(party && party.Joined && !motor.Craft.IsOpen)
         {
             var point=Camera.main.WorldToScreenPoint(motor.transform.position+Vector3.up*2.35f);
             if(point.z>0 && !stats.Dead)
