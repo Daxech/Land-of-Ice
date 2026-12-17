@@ -12,10 +12,12 @@ public sealed class Crafting : System.IDisposable
     readonly SurvivalDisplay hud;
     readonly MeshCollider land;
     readonly Vector3 spawn;
-    readonly string[] names={"Костёр","Деревянный пол","Стена"};
-    readonly int[] price={3,2,3};
+    readonly string[] names={"Костёр","Деревянный пол","Стена","Грядка"};
+    readonly int[] price={3,2,3,0};
+    const int Bed=3;
+    int RecipeCount => player.Supplies.HasHoe ? 7 : 6;
     readonly List<Material> materials=new();
-    readonly Material oak, pine, dark, valid, invalid;
+    readonly Material oak, pine, dark, soil, ridge, valid, invalid;
     readonly Transform camp;
     readonly Mesh cube;
     GameObject preview;
@@ -54,11 +56,14 @@ public sealed class Crafting : System.IDisposable
         oak=Paint(new Color32(158,90,52,255));
         pine=Paint(new Color32(192,127,72,255));
         dark=Paint(new Color32(92,54,39,255));
+        soil=Paint(new Color32(65,40,34,255));
+        ridge=Paint(new Color32(115,72,48,255));
         valid=Paint(Green);
         invalid=Paint(Red);
     }
 
     Vector3 Size => selected==0 ? new Vector3(1.48f,1,1.48f) :
+        selected==Bed ? new Vector3(1.86f,.14f,1.86f) :
         selected==1 ? new Vector3(1.99f,.16f,1.99f) : new Vector3(2,2,.22f);
 
     GameObject Model(bool guide)
@@ -89,6 +94,19 @@ public sealed class Crafting : System.IDisposable
                 light.type=LightType.Point;
                 light.color=new Color32(255,129,47,255);
                 light.range=4; light.intensity=4;
+            }
+        }
+        else if(selected==Bed)
+        {
+            Board(Vector3.zero,new Vector3(1.76f,.24f,1.76f),soil);
+            for(int i=-2;i<=2;i++)
+                Board(new Vector3(0,.12f,i*.32f),new Vector3(1.58f,.065f,.21f),ridge);
+            foreach(float side in new[]{-1f,1f})
+            {
+                Board(new Vector3(side*.87f,.035f,0),new Vector3(.12f,.29f,1.86f),oak);
+                Board(new Vector3(0,.035f,side*.87f),new Vector3(1.62f,.29f,.12f),pine);
+                foreach(float end in new[]{-1f,1f})
+                    Board(new Vector3(side*.84f,.07f,end*.84f),new Vector3(.17f,.34f,.17f),dark);
             }
         }
         else if(selected==1)
@@ -122,6 +140,7 @@ public sealed class Crafting : System.IDisposable
             messageUntil=Time.time+2;
             return;
         }
+        if(recipe==Bed && !player.Supplies.HasHoe) recipe=-1;
         selected=recipe;
         messageUntil=0;
         if(recipe<0) return;
@@ -200,13 +219,16 @@ public sealed class Crafting : System.IDisposable
 
     void Build()
     {
-        if(!player.Supplies.TrySpendTwigs(price[selected])) return;
+        if(selected==Bed && !player.Supplies.HasHoe) return;
+        if(price[selected]>0 && !player.Supplies.TrySpendTwigs(price[selected])) return;
         var structure=Model(false);
         structure.transform.SetPositionAndRotation(preview.transform.position,preview.transform.rotation);
         var box=structure.AddComponent<BoxCollider>();
         box.size=Size;
         box.center=Vector3.up*(selected==1?.032f:Size.y*.5f);
-        if(selected!=1)
+        // Keep the low bed walkable so the interaction point at its centre is reachable.
+        if(selected==Bed) player.Supplies.RegisterBed(structure.transform);
+        else if(selected!=1)
         {
             var obstacle=structure.AddComponent<NavMeshObstacle>();
             obstacle.shape=NavMeshObstacleShape.Box;
@@ -238,15 +260,16 @@ public sealed class Crafting : System.IDisposable
             return true;
         }
         if(!open) return Header.Contains(cursor) && click;
-        for(int i=0;i<5;i++)
+        for(int i=0;i<RecipeCount;i++)
         {
             if((click && Row(i).Contains(cursor)) || (k!=null && k[(Key)((int)Key.Digit1+i)].wasPressedThisFrame))
             {
                 if(i<3) Select(i);
+                else if(i==6) Select(Bed);
                 else
                 {
                     Select(-1);
-                    message=player.Supplies.MakeTool(i==3);
+                    message=player.Supplies.MakeTool((GroundSupplies.Tool)(i-3));
                     messageUntil=Time.time+1.7f;
                 }
                 return true;
@@ -255,7 +278,7 @@ public sealed class Crafting : System.IDisposable
         if(selected<0) return true;
         if(k!=null && k.rKey.wasPressedThisFrame && selected==2) rotated=!rotated;
         if(mouse==null || hud.Covers(mouse.position.ReadValue()) || !view.pixelRect.Contains(mouse.position.ReadValue())
-            || new Rect(Header.x,15,248,318).Contains(cursor))
+            || new Rect(Header.x,15,248,Row(RecipeCount+1).yMax-15).Contains(cursor))
         {
             preview.SetActive(false);
             message=null;
@@ -291,22 +314,24 @@ public sealed class Crafting : System.IDisposable
         if(!open) return;
         for(int i=0;i<3;i++)
             Button(Row(i),$"[{i+1}]  {names[i]}   ·   {price[i]} ветки",player.Supplies.Twigs>=price[i]?Color.white:Red,selected==i||Row(i).Contains(cursor));
-        for(int i=3;i<5;i++)
+        for(int i=3;i<6;i++)
         {
-            bool axe=i==3;
+            var tool=(GroundSupplies.Tool)(i-3);
             var bag=player.Supplies;
-            int cost=GroundSupplies.StoneCost(axe);
-            bool owned=bag.Equipped(axe);
-            string title=axe?"Топор":"Кирка";
-            string priceText=owned?"Готов":$"{GroundSupplies.ToolTwigs} ветки, {cost} "+(axe?"камень":"камня");
+            int cost=GroundSupplies.StoneCost(tool);
+            bool owned=bag.Owns(tool);
+            string title=i==3?"Топор":i==4?"Кирка":"Мотыга";
+            string priceText=owned?(i==3?"Готов":"Готова"):$"{GroundSupplies.ToolTwigs} ветки, {cost} "+(cost==1?"камень":"камня");
             bool enough=bag.Twigs>=GroundSupplies.ToolTwigs && bag.Stones>=cost;
             Button(Row(i),$"[{i+1}] {title}  ·  {priceText}",owned?Green:enough?Color.white:Red,Row(i).Contains(cursor));
         }
+        if(player.Supplies.HasHoe)
+            Button(Row(6),"[7]  Грядка   ·   Бесплатно",Green,selected==Bed||Row(6).Contains(cursor));
         if(selected>=0)
         {
-            Button(Row(5),message??"ЛКМ  ·  Построить",message==null?Green:Red);
-            Button(Row(6),selected==2?"R  ·  Поворот     ПКМ  ·  Отмена":"ПКМ  ·  Отмена",Gold);
+            Button(Row(RecipeCount),message??"ЛКМ  ·  Построить",message==null?Green:Red);
+            Button(Row(RecipeCount+1),selected==2?"R  ·  Поворот     ПКМ  ·  Отмена":"ПКМ  ·  Отмена",Gold);
         }
-        else if(Time.time<messageUntil) Button(Row(5),message,Green);
+        else if(Time.time<messageUntil) Button(Row(RecipeCount),message,Green);
     }
 }

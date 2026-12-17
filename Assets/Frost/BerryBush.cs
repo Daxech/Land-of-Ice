@@ -33,9 +33,14 @@ public sealed class BerryBush : MonoBehaviour
     public bool TryHarvest()
     {
         if(!isActiveAndEnabled || !IsRipe) return false;
+        StartGrowing();
+        return true;
+    }
+
+    internal void StartGrowing()
+    {
         ripeAt=Time.time+regrowSeconds;
         berries.SetActive(false);
-        return true;
     }
 
     void Update() => Refresh();

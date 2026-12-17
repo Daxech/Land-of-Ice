@@ -118,9 +118,10 @@ public sealed class SurvivalDisplay : MonoBehaviour
                 Label(new Rect(15,y-39,238,25),"Добыча",center,Color.white);
                 Box(25,y-14,218*work.Progress,4,Amber,2);
             }
-            else if(Time.time<bag.NoticeUntil || bag.HasAxe || bag.HasPick)
+            else if(Time.time<bag.NoticeUntil || bag.HasAxe || bag.HasPick || bag.HasHoe)
             {
-                string tools=bag.HasAxe && bag.HasPick ? "Топор   ·   Кирка" : bag.HasAxe ? "Топор" : "Кирка";
+                string tools=bag.HasAxe && bag.HasPick ? "Топор   ·   Кирка" : bag.HasAxe ? "Топор" : bag.HasPick ? "Кирка" : "";
+                if(bag.HasHoe) tools+=tools.Length>0 ? "   ·   Мотыга" : "Мотыга";
                 Box(15,y-34,238,29,Panel,7);
                 Label(new Rect(15,y-34,238,29),Time.time<bag.NoticeUntil?bag.Notice:tools,center,Color.white);
             }
@@ -135,10 +136,15 @@ public sealed class SurvivalDisplay : MonoBehaviour
             if(motor.Hovered!=null && motor.Hovered.model)
             {
                 var pos=Camera.main.WorldToScreenPoint(motor.Hovered.Position);
-                float left=Mathf.Clamp(pos.x/scale-85,0,Screen.width/scale-170);
+                var item=motor.Hovered;
+                bool bed=item.kind==GroundSupplies.Kind.Bed;
+                float width=bed ? 255 : 170;
+                float left=Mathf.Clamp(pos.x/scale-width*.5f,0,Screen.width/scale-width);
                 float top=Mathf.Max(0,(Screen.height-pos.y)/scale-61);
-                Box(left,top,170,30,Panel,7);
-                Label(new Rect(left,top,170,30),motor.Hovered.Available ? motor.Hovered.Name+"   ·   ЛКМ" : $"Ягоды через {motor.Hovered.bush.SecondsLeft} с",center,Amber);
+                string hint=bed ? (bag.Berries>0 ? "ЛКМ · Посадить куст за 1 порцию" : "Для посадки нужна 1 порция ягод")
+                    : item.Available ? item.Name+"   ·   ЛКМ" : $"Ягоды через {item.bush.SecondsLeft} с";
+                Box(left,top,width,30,Panel,7);
+                Label(new Rect(left,top,width,30),hint,center,Amber);
             }
         }
         if(!stats.Dead) motor.Craft?.Draw();

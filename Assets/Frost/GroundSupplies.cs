@@ -4,14 +4,14 @@ using UnityEngine.AI;
 
 public sealed class GroundSupplies : MonoBehaviour
 {
-    public enum Kind { Twig, Stone, Bush }
+    public enum Kind { Twig, Stone, Bush, Bed }
     public sealed class Item
     {
         public Transform model;
         public Kind kind;
         public BerryBush bush;
         public bool Available => model && (kind!=Kind.Bush || (bush && bush.isActiveAndEnabled && bush.IsRipe));
-        public string Name => kind==Kind.Bush ? "Ягоды" : kind==Kind.Twig ? "Ветка" : "Камень";
+        public string Name => kind==Kind.Bed ? "Посадить куст" : kind==Kind.Bush ? "Ягоды" : kind==Kind.Twig ? "Ветка" : "Камень";
         public Vector3 Position => model.position;
     }
 
@@ -44,6 +44,25 @@ public sealed class GroundSupplies : MonoBehaviour
     readonly List<Item> items = new();
     readonly Dictionary<string,Material> palette = new();
     Transform group;
+    BerryBush bushPrefab;
+
+    internal void RegisterBed(Transform bed)
+    {
+        items.Add(new Item{model=bed,kind=Kind.Bed});
+    }
+
+    void Plant(Item bed)
+    {
+        if(!HasHoe || !items.Contains(bed)) return;
+        if(Berries<1) { Notify("Нужна 1 порция ягод"); return; }
+        if(!bushPrefab) { Notify("Куст недоступен"); return; }
+        var bush=Instantiate(bushPrefab,bed.model);
+        bush.transform.localPosition=Vector3.up*.14f;
+        bush.StartGrowing();
+        items.Remove(bed);
+        Berries--;
+        Notify("Куст посажен");
+    }
 
     internal void RegisterBush(BerryBush bush)
     {
@@ -56,7 +75,7 @@ public sealed class GroundSupplies : MonoBehaviour
     {
         var twig=Resources.Load<GameObject>("Gather/Twig");
         var stone=Resources.Load<GameObject>("Gather/Pebble");
-        var bush=Resources.Load<BerryBush>("Plants/BerryBush");
+        bushPrefab=Resources.Load<BerryBush>("Plants/BerryBush");
         foreach(var existing in FindObjectsByType<BerryBush>())
             existing.Register(this);
         group=new GameObject("Ground supplies").transform;
@@ -87,7 +106,7 @@ public sealed class GroundSupplies : MonoBehaviour
             var position=hit.point+hit.normal*.012f;
             if(kind==Kind.Bush)
             {
-                Instantiate(bush,position,rotation,group);
+                Instantiate(bushPrefab,position,rotation,group);
                 return;
             }
             var go=Instantiate(kind==Kind.Twig?twig:stone,position,rotation,group);
@@ -127,7 +146,7 @@ public sealed class GroundSupplies : MonoBehaviour
             var point=view.WorldToScreenPoint(item.Position+Vector3.up*(item.kind==Kind.Bush?.55f:.12f));
             if(point.z<=0) continue;
             float distance=((Vector2)point-mouse).sqrMagnitude;
-            float radius=Mathf.Max(13,pixels*(item.kind==Kind.Bush?.87f:item.kind==Kind.Twig?.68f:.49f));
+            float radius=Mathf.Max(13,pixels*(item.kind==Kind.Bed?1f:item.kind==Kind.Bush?.87f:item.kind==Kind.Twig?.68f:.49f));
             if(distance<=radius*radius && distance<score) { score=distance; best=item; }
         }
         return best;
@@ -136,17 +155,22 @@ public sealed class GroundSupplies : MonoBehaviour
     public bool HasAxe { get; private set; }
     public bool HasPick { get; private set; }
     public bool Equipped(bool tree) => tree ? HasAxe : HasPick;
-    public static int StoneCost(bool axe) => axe ? 1 : 2;
+    public bool HasHoe { get; private set; }
+    public enum Tool { Axe, Pick, Hoe }
+    public bool Owns(Tool tool) => tool==Tool.Hoe ? HasHoe : tool==Tool.Axe ? HasAxe : HasPick;
+    public static int StoneCost(Tool tool) => tool==Tool.Pick ? 2 : 1;
     public const int ToolTwigs=2;
 
-    public string MakeTool(bool axe)
+    public string MakeTool(Tool tool)
     {
-        if(Equipped(axe)) return "Уже изготовлено";
-        if(Twigs<ToolTwigs || Stones<StoneCost(axe)) return "Не хватает ресурсов";
+        if(Owns(tool)) return "Уже изготовлено";
+        if(Twigs<ToolTwigs || Stones<StoneCost(tool)) return "Не хватает ресурсов";
         Twigs-=ToolTwigs;
-        Stones-=StoneCost(axe);
-        if(axe) HasAxe=true; else HasPick=true;
-        return axe ? "Топор готов" : "Кирка готова";
+        Stones-=StoneCost(tool);
+        if(tool==Tool.Hoe) { HasHoe=true; return "Мотыга готова"; }
+        if(tool==Tool.Axe) { HasAxe=true; return "Топор готов"; }
+        HasPick=true;
+        return "Кирка готова";
     }
 
     public void Notify(string message)
@@ -182,6 +206,7 @@ public sealed class GroundSupplies : MonoBehaviour
     public void Collect(Item item)
     {
         if(!item.Available || (item.Position-transform.position).sqrMagnitude>1.44f) return;
+        if(item.kind==Kind.Bed) { Plant(item); return; }
         if(item.kind==Kind.Bush)
         {
             if(!item.bush.TryHarvest()) return;
