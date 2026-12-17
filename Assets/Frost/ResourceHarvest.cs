@@ -20,16 +20,22 @@ public sealed class ResourceHarvest
     internal Node Hovered => hover;
     internal Transform Target => target?.root;
     internal IEnumerable<Node> Nodes => nodes;
-    const float HarvestSeconds=10.8f;
+    readonly HarvestSettings settings;
     const float SwingSeconds=.6f;
     float elapsed;
     public string Hint {get; private set;}
     public bool Busy => target!=null;
-    public float Progress => elapsed/HarvestSeconds;
+    public float Progress => target==null ? 0f : Mathf.Clamp01(elapsed/settings.Seconds(target.tree));
     public Vector3 LabelPoint {get; private set;}
 
     public ResourceHarvest(ExplorerMotor motor, ValleyRoutes navigation)
     {
+        settings=Resources.Load<HarvestSettings>("HarvestSettings");
+        if(!settings)
+        {
+            Debug.LogWarning("HarvestSettings не найден. Используются стандартные параметры добычи.");
+            settings=ScriptableObject.CreateInstance<HarvestSettings>();
+        }
         player=motor;
         routes=navigation;
         Register("Conifers",true);
@@ -178,7 +184,7 @@ public sealed class ResourceHarvest
         Hint=null;
         nodes.Remove(node);
         routes.RemoveNode(node.root);
-        player.Supplies.Harvest(node.tree);
+        player.Supplies.Harvest(node.tree,settings.Amount(node.tree));
     }
 
     public void Dispose()

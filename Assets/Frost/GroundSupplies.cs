@@ -218,10 +218,11 @@ public sealed class GroundSupplies : MonoBehaviour
         NoticeUntil=Time.time+1.6f;
     }
 
-    public void Harvest(bool tree)
+    public void Harvest(bool tree,int amount)
     {
-        if(tree) Twigs++; else Stones++;
-        Notify(tree ? "+1 ветка" : "+1 камень");
+        if(tree) Twigs+=amount; else Stones+=amount;
+        string resource=tree ? "Ветки" : "Камни";
+        Notify($"{resource} +{amount}");
     }
 
     public bool TrySpendTwigs(int amount)
