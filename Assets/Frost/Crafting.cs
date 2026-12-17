@@ -265,31 +265,48 @@ public sealed class Crafting : System.IDisposable
     static bool IsTool(int slot) => slot>=FirstTool && slot<GardenSlot;
     static GroundSupplies.Tool Tool(int slot) => (GroundSupplies.Tool)(slot-FirstTool);
     static int Building(int slot) => slot==GardenSlot ? Bed : slot;
-    int BuildingCount => RecipeCount-toolNames.Length;
-    float Pitch => Mathf.Clamp((Screen.width/SurvivalDisplay.Scale-350)/7,55,79);
+    bool toolsTab;
+    const float TabsWidth=186;
+    int VisibleCount => toolsTab ? toolNames.Length : RecipeCount-toolNames.Length;
+    bool Visible(int slot) => slot>=0 && slot<RecipeCount && IsTool(slot)==toolsTab;
+    float Pitch => Mathf.Clamp((Screen.width/SurvivalDisplay.Scale-340-TabsWidth)/4,62,88);
     Rect Dock
     {
         get
         {
             float w=Screen.width/SurvivalDisplay.Scale;
-            float width=Pitch*7+40;
+            float width=TabsWidth+Pitch*4+24;
             return new Rect(Mathf.Max(303,(w-width)*.5f),Screen.height/SurvivalDisplay.Scale-155,width,140);
         }
+    }
+
+    Rect Tab(bool tools) => new Rect(Dock.x+10,Dock.y+(tools?58:10),TabsWidth-20,43);
+
+    bool SwitchTab(Vector2 point)
+    {
+        bool tools=Tab(true).Contains(point);
+        if(!tools && !Tab(false).Contains(point)) return false;
+        if(toolsTab!=tools)
+        {
+            Select(-1);
+            toolsTab=tools;
+        }
+        return true;
     }
 
     Rect Cell(int slot)
     {
         var dock=Dock;
-        bool tool=IsTool(slot);
-        float column=tool ? 4+slot-FirstTool : Building(slot)+(4-BuildingCount)*.5f;
+        int column=IsTool(slot) ? slot-FirstTool : Building(slot);
         float side=Pitch-7;
-        return new Rect(dock.x+14+column*Pitch+(tool?19:0),dock.y+69-side/2,side,side);
+        float start=dock.x+TabsWidth+15+(4-VisibleCount)*Pitch*.5f;
+        return new Rect(start+column*Pitch,dock.y+56-side/2,side,side);
     }
 
     int RecipeAt(Vector2 point)
     {
         for(int i=0;i<RecipeCount;i++)
-            if(Cell(i).Contains(point)) return i;
+            if(Visible(i) && Cell(i).Contains(point)) return i;
         return -1;
     }
 
@@ -298,7 +315,8 @@ public sealed class Crafting : System.IDisposable
     void Choose(int slot)
     {
         if(slot<0 || slot>=RecipeCount) return;
-        if(!IsTool(slot)) { Select(Building(slot)); return; }
+        toolsTab=IsTool(slot);
+        if(!toolsTab) { Select(Building(slot)); return; }
         Select(-1);
         message=player.Supplies.MakeTool(Tool(slot));
         messageUntil=Time.time+1.7f;
@@ -317,6 +335,7 @@ public sealed class Crafting : System.IDisposable
             return true;
         }
         if(!open) return Header.Contains(cursor) && click;
+        if(click && SwitchTab(cursor)) return true;
         int slot=click ? RecipeAt(cursor) : -1;
         for(int i=0;k!=null && i<RecipeCount;i++)
             if(k[(Key)((int)Key.Digit1+i)].wasPressedThisFrame) slot=i;
@@ -425,6 +444,22 @@ public sealed class Crafting : System.IDisposable
         Text(new Rect(r.x,r.yMax-30,r.width,26),hint,Owned(slot)||Affordable(slot)?Green:Red,small);
     }
 
+    void DrawTab(bool tools)
+    {
+        Rect r=Tab(tools);
+        bool active=tools==toolsTab;
+        bool hover=r.Contains(cursor);
+        Color edge=active ? Gold : hover ? Ivory : new Color32(75,93,105,255);
+        SurvivalDisplay.Box(r.x,r.y,r.width,r.height,edge,6);
+        Color background=active ? new Color32(87,63,36,255) : hover ? new Color32(62,86,99,255) : (Color32)Slate;
+        SurvivalDisplay.Box(r.x+1,r.y+1,r.width-2,r.height-2,background,5);
+        if(active) SurvivalDisplay.Box(r.x+5,r.y+9,3,r.height-18,Gold,2);
+        Text(new Rect(r.x+9,r.y,r.width-40,r.height),tools?"Инструменты":"Строительство",active?Gold:Ivory);
+        SurvivalDisplay.Box(r.xMax-29,r.y+10,22,23,Ink,5);
+        int count=tools ? toolNames.Length : RecipeCount-toolNames.Length;
+        Text(new Rect(r.xMax-29,r.y+10,22,23),count.ToString(),active?Gold:Muted,small);
+    }
+
     public void Draw()
     {
         label??=new GUIStyle(GUI.skin.label){fontStyle=FontStyle.Bold,fontSize=14,alignment=TextAnchor.MiddleCenter,padding=new RectOffset()};
@@ -440,12 +475,13 @@ public sealed class Crafting : System.IDisposable
 
         Rect dock=Dock;
         SurvivalDisplay.Frame(dock,Rim);
-        float divider=dock.x+20+Pitch*4;
-        SurvivalDisplay.Box(divider,dock.y+11,1,93,Rim,0);
-        Text(new Rect(dock.x,dock.y+5,divider-dock.x,24),"СТРОИТЕЛЬСТВО",Gold,small);
-        Text(new Rect(divider,dock.y+5,dock.xMax-divider,24),"ИНСТРУМЕНТЫ",Gold,small);
+        DrawTab(false);
+        DrawTab(true);
+        SurvivalDisplay.Box(dock.x+TabsWidth,dock.y+10,1,91,Rim,0);
+        SurvivalDisplay.Box(dock.x+10,dock.y+107,dock.width-20,1,Slate,0);
         int hover=RecipeAt(cursor);
-        for(int i=0;i<RecipeCount;i++) Tile(i,hover==i);
+        for(int i=0;i<RecipeCount;i++)
+            if(Visible(i)) Tile(i,hover==i);
         var footer=new Rect(dock.x+9,dock.yMax-31,dock.width-18,24);
         if(selected>=0)
         {
