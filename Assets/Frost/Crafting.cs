@@ -238,18 +238,24 @@ public sealed class Crafting : System.IDisposable
             return true;
         }
         if(!open) return Header.Contains(cursor) && click;
-        for(int i=0;i<3;i++)
+        for(int i=0;i<5;i++)
         {
             if((click && Row(i).Contains(cursor)) || (k!=null && k[(Key)((int)Key.Digit1+i)].wasPressedThisFrame))
             {
-                Select(i);
+                if(i<3) Select(i);
+                else
+                {
+                    Select(-1);
+                    message=player.Supplies.MakeTool(i==3);
+                    messageUntil=Time.time+1.7f;
+                }
                 return true;
             }
         }
         if(selected<0) return true;
         if(k!=null && k.rKey.wasPressedThisFrame && selected==2) rotated=!rotated;
         if(mouse==null || hud.Covers(mouse.position.ReadValue()) || !view.pixelRect.Contains(mouse.position.ReadValue())
-            || new Rect(Header.x,15,248,249).Contains(cursor))
+            || new Rect(Header.x,15,248,318).Contains(cursor))
         {
             preview.SetActive(false);
             message=null;
@@ -281,15 +287,26 @@ public sealed class Crafting : System.IDisposable
             label.normal.textColor=color;
             GUI.Label(r,value,label);
         }
-        Button(Header,open?"[B]  Закрыть строительство":"[B]  Строительство",Gold);
+        Button(Header,open?"[B]  Закрыть крафт":"[B]  Крафт и стройка",Gold);
         if(!open) return;
         for(int i=0;i<3;i++)
             Button(Row(i),$"[{i+1}]  {names[i]}   ·   {price[i]} ветки",player.Supplies.Twigs>=price[i]?Color.white:Red,selected==i||Row(i).Contains(cursor));
+        for(int i=3;i<5;i++)
+        {
+            bool axe=i==3;
+            var bag=player.Supplies;
+            int cost=GroundSupplies.StoneCost(axe);
+            bool owned=bag.Equipped(axe);
+            string title=axe?"Топор":"Кирка";
+            string priceText=owned?"Готов":$"{GroundSupplies.ToolTwigs} ветки, {cost} "+(axe?"камень":"камня");
+            bool enough=bag.Twigs>=GroundSupplies.ToolTwigs && bag.Stones>=cost;
+            Button(Row(i),$"[{i+1}] {title}  ·  {priceText}",owned?Green:enough?Color.white:Red,Row(i).Contains(cursor));
+        }
         if(selected>=0)
         {
-            Button(Row(3),message??"ЛКМ  ·  Построить",message==null?Green:Red);
-            Button(Row(4),selected==2?"R  ·  Поворот     ПКМ  ·  Отмена":"ПКМ  ·  Отмена",Gold);
+            Button(Row(5),message??"ЛКМ  ·  Построить",message==null?Green:Red);
+            Button(Row(6),selected==2?"R  ·  Поворот     ПКМ  ·  Отмена":"ПКМ  ·  Отмена",Gold);
         }
-        else if(Time.time<messageUntil) Button(Row(3),message,Green);
+        else if(Time.time<messageUntil) Button(Row(5),message,Green);
     }
 }

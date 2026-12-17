@@ -109,8 +109,27 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Box(133,y+10,1,23,Track,0);
             Label(new Rect(15,y,118,43),"Ветки   "+bag.Twigs,center,Amber);
             Label(new Rect(134,y,119,43),"Камни   "+bag.Stones,center,Color.white);
-            if(Time.time<bag.NoticeUntil)
-                Label(new Rect(15,y-32,238,30),bag.Notice,center,Color.white);
+            var work=motor.Harvest;
+            if(work!=null && work.Progress>0)
+            {
+                Box(15,y-39,238,34,Panel,7);
+                Label(new Rect(15,y-39,238,25),"Добыча",center,Color.white);
+                Box(25,y-14,218*work.Progress,4,Amber,2);
+            }
+            else if(Time.time<bag.NoticeUntil || bag.HasAxe || bag.HasPick)
+            {
+                string tools=bag.HasAxe && bag.HasPick ? "Топор   ·   Кирка" : bag.HasAxe ? "Топор" : "Кирка";
+                Box(15,y-34,238,29,Panel,7);
+                Label(new Rect(15,y-34,238,29),Time.time<bag.NoticeUntil?bag.Notice:tools,center,Color.white);
+            }
+            if(work!=null && work.Hint!=null && work.Progress==0)
+            {
+                var point=Camera.main.WorldToScreenPoint(work.LabelPoint);
+                float left=Mathf.Clamp(point.x/scale-103,0,Screen.width/scale-206);
+                float top=Mathf.Max(0,(Screen.height-point.y)/scale-48);
+                Box(left,top,206,30,Panel,7);
+                Label(new Rect(left,top,206,30),work.Hint,center,Amber);
+            }
             if(motor.Hovered!=null)
             {
                 var pos=Camera.main.WorldToScreenPoint(motor.Hovered.Position);

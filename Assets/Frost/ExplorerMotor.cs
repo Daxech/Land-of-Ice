@@ -21,6 +21,7 @@ public class ExplorerMotor : MonoBehaviour
     }
 
     ValleyRoutes routes;
+    public ResourceHarvest Harvest {get; private set;}
     public Crafting Craft {get; private set;}
     public GroundSupplies Supplies {get; private set;}
     public GroundSupplies.Item Hovered {get; private set;}
@@ -45,6 +46,7 @@ public class ExplorerMotor : MonoBehaviour
         Supplies=gameObject.AddComponent<GroundSupplies>();
         Supplies.Populate(routes,body.GetComponentInChildren<MeshRenderer>().sharedMaterial.shader);
         Craft=new Crafting(this,routes,view,hud);
+        Harvest=new ResourceHarvest(this,routes);
         ring=new Texture2D(96,96,TextureFormat.RGBA32,false);
         for(int y=0;y<96;y++)
         for(int x=0;x<96;x++)
@@ -87,6 +89,7 @@ public class ExplorerMotor : MonoBehaviour
 
     void Stop()
     {
+        Harvest?.Cancel();
         pending=null;
         gathering=0;
         corners=null;
@@ -103,6 +106,7 @@ public class ExplorerMotor : MonoBehaviour
     void OnDestroy()
     {
         Craft?.Dispose();
+        Harvest?.Dispose();
         routes?.Dispose();
         if(ring) Destroy(ring);
     }
@@ -122,6 +126,7 @@ public class ExplorerMotor : MonoBehaviour
         if(Craft.HandleInput())
         {
             Hovered=null;
+            Harvest.Hover(view,Vector2.zero,false);
             Stop();
             Tick(Time.deltaTime);
             return;
@@ -131,11 +136,18 @@ public class ExplorerMotor : MonoBehaviour
         {
             Vector2 point=mouse.position.ReadValue();
             Hovered=view.pixelRect.Contains(point) && !hud.Covers(point) ? Supplies.Pick(view,point) : null;
+            Harvest.Hover(view,point,Hovered==null && view.pixelRect.Contains(point) && !hud.Covers(point));
             if(mouse.rightButton.wasPressedThisFrame) IssueOrder(point);
             else if(mouse.leftButton.wasPressedThisFrame && Hovered!=null)
             {
                 var goal=Hovered.Position;
                 BeginRoute(routes.Route(transform.position,goal),goal,Hovered);
+            }
+            else if(mouse.leftButton.wasPressedThisFrame && Harvest.Hint!=null)
+            {
+                Stop();
+                var path=Harvest.Approach();
+                if(path!=null && BeginRoute(path,Harvest.LabelPoint,null)) Harvest.Begin();
             }
         }
         if(Keyboard.current!=null && Keyboard.current.escapeKey.wasPressedThisFrame) Stop();
@@ -169,7 +181,7 @@ public class ExplorerMotor : MonoBehaviour
             offset=corners[index]-start;
             offset.y=0;
             if(offset.sqrMagnitude>.0064f) break;
-            if(++index==corners.Length) Stop();
+            if(++index==corners.Length) { corners=null; pending=null; }
             offset=Vector3.zero;
         }
         if(Walking)
@@ -194,5 +206,6 @@ public class ExplorerMotor : MonoBehaviour
         body.localRotation=Quaternion.Euler(38*bend,0,0)*torsoRest;
         body.localPosition = rest + Vector3.up * (.045f * Mathf.Abs(angle)-.17f*bend);
         armR.localRotation=Quaternion.Euler(-46*bend,0,0)*armR.localRotation;
+        Harvest.Tick(dt);
     }
 }

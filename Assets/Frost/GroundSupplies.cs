@@ -82,6 +82,34 @@ public sealed class GroundSupplies : MonoBehaviour
         return best;
     }
 
+    public bool HasAxe { get; private set; }
+    public bool HasPick { get; private set; }
+    public bool Equipped(bool tree) => tree ? HasAxe : HasPick;
+    public static int StoneCost(bool axe) => axe ? 1 : 2;
+    public const int ToolTwigs=2;
+
+    public string MakeTool(bool axe)
+    {
+        if(Equipped(axe)) return "Уже изготовлено";
+        if(Twigs<ToolTwigs || Stones<StoneCost(axe)) return "Не хватает ресурсов";
+        Twigs-=ToolTwigs;
+        Stones-=StoneCost(axe);
+        if(axe) HasAxe=true; else HasPick=true;
+        return axe ? "Топор готов" : "Кирка готова";
+    }
+
+    public void Notify(string message)
+    {
+        Notice=message;
+        NoticeUntil=Time.time+1.6f;
+    }
+
+    public void Harvest(bool tree)
+    {
+        if(tree) Twigs+=5; else Stones+=4;
+        Notify(tree ? "+5 веток" : "+4 камня");
+    }
+
     public bool TrySpendTwigs(int amount)
     {
         if(amount<=0 || Twigs<amount) return false;

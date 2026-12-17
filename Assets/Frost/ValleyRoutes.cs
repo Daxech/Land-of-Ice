@@ -38,11 +38,13 @@ public sealed class ValleyRoutes : System.IDisposable
         return false;
     }
 
+    readonly Bounds bounds = new Bounds(Vector3.zero,new Vector3(121,30,121));
+    readonly List<NavMeshBuildSource> sources = new();
+    readonly List<Mesh> temporary = new();
+    NavMeshBuildSettings settings;
+
     public ValleyRoutes(CharacterController player)
     {
-        var bounds = new Bounds(Vector3.zero,new Vector3(121,30,121));
-        var sources = new List<NavMeshBuildSource>();
-        var temporary = new List<Mesh>();
         NavMeshBuilder.CollectSources(bounds,Physics.DefaultRaycastLayers,
             NavMeshCollectGeometry.PhysicsColliders,0,new List<NavMeshBuildMarkup>(),sources);
         for (int i=sources.Count-1;i>=0;i--)
@@ -70,21 +72,14 @@ public sealed class ValleyRoutes : System.IDisposable
                 sources[i]=s;
             }
         }
-        var settings=NavMesh.GetSettingsByID(0);
+        settings=NavMesh.GetSettingsByID(0);
         settings.agentRadius=player.radius+.10f;
         settings.agentHeight=player.height;
         settings.agentClimb=player.stepOffset;
         settings.agentSlope=player.slopeLimit;
         settings.overrideVoxelSize=true;
         settings.voxelSize=.11f;
-        try
-        {
-            data=NavMeshBuilder.BuildNavMeshData(settings,sources,bounds,Vector3.zero,Quaternion.identity);
-        }
-        finally
-        {
-            foreach(var mesh in temporary) Object.Destroy(mesh);
-        }
+        data=NavMeshBuilder.BuildNavMeshData(settings,sources,bounds,Vector3.zero,Quaternion.identity);
         if(data) instance=NavMesh.AddNavMeshData(data);
     }
 
@@ -98,9 +93,19 @@ public sealed class ValleyRoutes : System.IDisposable
         return path.corners;
     }
 
+    public void RemoveNode(Transform node)
+    {
+        // Keep the filtered river geometry and refresh only tiles changed by removal.
+        sources.RemoveAll(s=>s.component && s.component.transform.IsChildOf(node));
+        node.gameObject.SetActive(false);
+        if(data) NavMeshBuilder.UpdateNavMeshData(data,settings,sources,bounds);
+        Object.Destroy(node.gameObject);
+    }
+
     public void Dispose()
     {
         if(instance.valid) instance.Remove();
         if(data) Object.Destroy(data);
+        foreach(var mesh in temporary) Object.Destroy(mesh);
     }
 }
