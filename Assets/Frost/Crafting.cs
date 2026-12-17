@@ -256,6 +256,7 @@ public sealed class Crafting : System.IDisposable
     }
 
     Rect Header => new Rect(Screen.width/SurvivalDisplay.Scale-263,15,248,39);
+    public bool OverHeader(Vector2 point) => Header.Contains(point);
     Rect Row(int i) => new Rect(Header.x,60+i*39,248,36);
 
     public bool HandleInput()

@@ -91,10 +91,14 @@ public sealed class Settlement : MonoBehaviour
         view.GetComponent<ValleyCamera>().target=actor.transform;
     }
 
-    public Rect Card(int index)
+    public Rect Card(int index) => new Rect(15,80+index*79,64,70);
+
+    int PortraitAt(Vector2 screen)
     {
-        float mid=Screen.width/SurvivalDisplay.Scale*.5f;
-        return new Rect(mid+(index==0?-179:4),Screen.height/SurvivalDisplay.Scale-66,175,51);
+        var p=new Vector2(screen.x,Screen.height-screen.y)/SurvivalDisplay.Scale;
+        if(Card(0).Contains(p)) return 0;
+        if(Joined && Card(1).Contains(p)) return 1;
+        return -1;
     }
 
     public Rect HelpLabel()
@@ -106,7 +110,7 @@ public sealed class Settlement : MonoBehaviour
     public bool Covers(Vector2 screen)
     {
         var p=new Vector2(screen.x,Screen.height-screen.y)/SurvivalDisplay.Scale;
-        return Joined ? Card(0).Contains(p) || Card(1).Contains(p) : HelpLabel().Contains(p);
+        return PortraitAt(screen)>=0 || (!Joined && !Selected.Craft.IsOpen && HelpLabel().Contains(p));
     }
 
     void Update()
@@ -128,14 +132,15 @@ public sealed class Settlement : MonoBehaviour
             return;
         }
         if(!click || !view.pixelRect.Contains(point)) return;
-        if(Covers(point) && Joined)
+        int portrait=PortraitAt(point);
+        if(portrait>=0)
         {
-            Select(point.x<Screen.width*.5f ? leader : recruit);
+            Select(Member(portrait));
             ConsumedClick=true;
             return;
         }
         if(Selected.Craft.IsOpen || !Selected.enabled) return;
-        if(!Joined && Covers(point))
+        if(!Joined && Covers(point) && !Selected.GetComponent<SurvivalDisplay>().PanelAt(point))
         {
             leader.ApproachItem(rescue);
             ConsumedClick=true;

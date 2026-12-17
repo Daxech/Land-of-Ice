@@ -5,40 +5,31 @@ public sealed class SurvivalDisplay : MonoBehaviour
     VikingSurvival stats;
     ValleyCamera map;
     ExplorerMotor motor;
-    GUIStyle text,number,center;
-    Texture2D[] icons;
+    GUIStyle text,number,center,count,small;
+    Texture2D atlas;
+    static readonly string[] Names={"Ветки","Камни","Пайки · E — поесть","Ягоды · E — поесть","Викинг","Эйрик","Топор","Кирка","Мотыга"};
+    static readonly Color Rim=new Color32(149,122,82,255);
+    static readonly Color Ivory=new Color32(255,239,209,255);
+    static readonly Color Teal=new Color32(96,225,182,255);
     static readonly Color Red = new Color32(255,104,97,255);
     static readonly Color Amber = new Color32(255,194,88,255);
     static readonly Color Blue = new Color32(105,211,255,255);
     static readonly Color Panel = new Color32(16,25,34,237);
     static readonly Color Track = new Color32(64,77,85,255);
 
-    static Texture2D Icon(string pattern)
-    {
-        var rows=pattern.Split('/');
-        var tex=new Texture2D(13,13,TextureFormat.RGBA32,false){filterMode=FilterMode.Point};
-        for(int y=0;y<13;y++)
-            for(int x=0;x<13;x++)
-                tex.SetPixel(x,12-y,rows[y][x]=='#'?Color.white:Color.clear);
-        tex.Apply(false,true);
-        return tex;
-    }
-
     void Awake()
     {
         stats=GetComponent<VikingSurvival>();
         map=Camera.main.GetComponent<ValleyCamera>();
         motor=GetComponent<ExplorerMotor>();
-        icons=new[]{
-            Icon("............./..###...###../.#####.#####./#############/#############/#############/.###########./..#########../...#######.../....#####..../.....###...../......#....../............."),
-            Icon("............./.......####../......######./.....#######./....########./....########./....#######../....######.../.....###...../...##......../.###........./.####......../...##........"),
-            Icon(".....###...../....#...#..../....#...#.##./....#.#.#..../....#.#.#.##./....#.#.#..../....#.#.#..../...##.#.##.../...#.###.#.../...#.###.#.../...#.....#.../....#####..../.............")
-        };
+        atlas=Resources.Load<Texture2D>("HudIcons");
     }
 
-    void OnDestroy()
+    void Icon(int id,Rect rect)
     {
-        if (icons!=null) foreach(var icon in icons) Destroy(icon);
+        // Six columns, two rows. Inset the UVs to avoid bleeding from adjacent tiles.
+        var uv=new Rect((id%6+.01f)/6,(1-id/6+.01f)/2,.98f/6,.98f/2);
+        GUI.DrawTextureWithTexCoords(rect,atlas,uv);
     }
 
     static void Box(float x,float y,float w,float h,Color color,float radius=4)
@@ -50,86 +41,169 @@ public sealed class SurvivalDisplay : MonoBehaviour
         style.normal.textColor=tint;
         GUI.Label(rect,value,style);
     }
-    void Row(int id,string title,string value,float fill,Color tint)
+    static void Frame(Rect r,Color edge)
     {
-        float y=26+43*id;
-        GUI.color=tint;
-        GUI.DrawTexture(new Rect(30,y+4,24,24),icons[id]);
-        GUI.color=Color.white;
-        Label(new Rect(67,y,148,21),title,text,Color.white);
-        Label(new Rect(192,y,73,21),value,number,tint);
-        Box(68,y+25,195,6,Track,3);
-        Box(68,y+25,195*Mathf.Clamp01(fill),6,tint,3);
+        Box(r.x,r.y+3,r.width,r.height,new Color(0,0,0,.26f),9);
+        Box(r.x,r.y,r.width,r.height,edge,9);
+        Box(r.x+1,r.y+1,r.width-2,r.height-2,Panel,8);
     }
 
-    public static float Scale => Mathf.Clamp(Mathf.Min(Screen.width/1250f,Screen.height/710f),.72f,2);
-    public bool Covers(Vector2 mouse)
+    void Row(int id,string title,string value,float fill,Color tint)
     {
-        float height = stats.Hunger>=85 ? 270 : 232;
-        var p=new Vector2(mouse.x,Screen.height-mouse.y)/Scale;
+        float y=Vitals.y+36+32*id;
+        Icon(9+id,new Rect(26,y,22,22));
+        Label(new Rect(57,y-3,130,21),title,text,Ivory);
+        Label(new Rect(185,y-3,91,21),value,number,tint);
+        Box(57,y+19,219,5,Track,2);
+        Box(57,y+19,219*Mathf.Clamp01(fill),5,tint,2);
+    }
+
+    public static float Scale => Mathf.Clamp(Mathf.Min(Screen.width/1250f,Screen.height/710f),.65f,2);
+    static Rect Stock => new Rect(15,15,364,49);
+    static Rect Tools => new Rect(388,15,122,49);
+    static Rect Vitals => new Rect(15,Screen.height/Scale-155,275,140);
+    static Rect StockCell(int i)=>new Rect(Stock.x+2+i*90,Stock.y,90,Stock.height);
+    static Rect ToolCell(int i)=>new Rect(Tools.x+4+i*38,Tools.y,38,Tools.height);
+    static Vector2 ScreenToHud(Vector2 point)=>new Vector2(point.x,Screen.height-point.y)/Scale;
+
+    public bool PanelAt(Vector2 mouse)
+    {
+        var p=ScreenToHud(mouse);
         float bottom=Screen.height/Scale;
         if(new Rect(Screen.width/Scale-247,bottom-(motor.Working ? 81 : 46),232,motor.Working ? 66 : 31).Contains(p)) return true;
-        return (motor.Party && motor.Party.Covers(mouse)) || new Rect(15,15,265,height-15).Contains(p) || new Rect(15,Screen.height/Scale-58,238,43).Contains(p);
+        if(Stock.Contains(p) || Tools.Contains(p) || Vitals.Contains(p)) return true;
+        if(new Rect(15,Vitals.y-NoticeHeight(),275,NoticeHeight()).Contains(p)) return true;
+        return motor.Craft!=null && motor.Craft.OverHeader(p);
+    }
+
+    public bool Covers(Vector2 mouse) => PanelAt(mouse) || (motor.Party && motor.Party.Covers(mouse));
+
+    bool ProgressVisible => !motor.Warming && motor.Harvest!=null && motor.Harvest.Progress>0;
+    bool HasMessage => motor.Supplies && Time.time<motor.Supplies.NoticeUntil;
+    bool HasWeather => motor.Warming || stats.AtFire || stats.Chilled || stats.InSnow;
+    float NoticeHeight() => (HasWeather ? 34 : 0)+(stats.Hunger>=85 ? 34 : 0)+(ProgressVisible || HasMessage ? 34 : 0);
+
+    void Strip(ref float y,string message,Color tint,float progress=0)
+    {
+        y-=34;
+        Box(15,y,275,29,Panel,7);
+        Label(new Rect(15,y,275,27),message,center,tint);
+        if(progress>0) Box(23,y+24,259*progress,3,Amber,1);
+    }
+
+    void DrawInventory(GroundSupplies bag,Vector2 mouse)
+    {
+        Frame(Stock,Rim);
+        Frame(Tools,Rim);
+        int hovered=-1;
+        Rect anchor=default;
+        for(int i=0;i<4;i++)
+        {
+            var r=StockCell(i);
+            if(i>0) Box(r.x,r.y+9,1,31,Track,0);
+            if(r.Contains(mouse))
+            {
+                hovered=i;
+                anchor=r;
+                Box(r.x+3,r.y+4,r.width-6,41,Track,6);
+            }
+            int amount=i==0 ? bag.Twigs : i==1 ? bag.Stones : i==2 ? bag.Rations : bag.Berries;
+            Icon(i,new Rect(r.x+7,r.y+8,33,33));
+            Label(new Rect(r.x+39,r.y,49,r.height),amount.ToString(),count,amount>0?Ivory:new Color32(167,178,188,255));
+        }
+        for(int i=0;i<3;i++)
+        {
+            var r=ToolCell(i);
+            bool owned=bag.Owns((GroundSupplies.Tool)i);
+            if(r.Contains(mouse)) { hovered=i+6; anchor=r; }
+            GUI.color=owned ? Color.white : new Color(.7f,.77f,.83f,.38f);
+            Icon(i+6,new Rect(r.x+4,r.y+9,30,30));
+            GUI.color=Color.white;
+            if(owned) Box(r.x+12,r.y+40,14,2,Teal,1);
+        }
+        if(hovered<0) return;
+        string hint=Names[hovered];
+        if(hovered>=6 && !bag.Owns((GroundSupplies.Tool)(hovered-6))) hint+=" · B → "+(hovered-2);
+        float w=center.CalcSize(new GUIContent(hint)).x+26;
+        float x=Mathf.Max(87,anchor.center.x-w*.5f);
+        Box(x,70,w,28,Panel,6);
+        Label(new Rect(x,70,w,28),hint,center,Ivory);
+    }
+
+    void DrawPortraits(Settlement party,Vector2 mouse)
+    {
+        for(int i=0;i<(party.Joined ? 2 : 1);i++)
+        {
+            var member=party.Member(i);
+            var state=party.Stats(i);
+            var card=party.Card(i);
+            bool hover=card.Contains(mouse);
+            bool danger=state.Chilled || state.Hunger>=85 || state.Health<30;
+            Frame(card,member.Selected ? Amber : hover ? Ivory : Rim);
+            if(member.Selected) Box(card.x-6,card.y+14,4,42,Amber,2);
+            GUI.color=state.Dead ? new Color(.45f,.45f,.5f) : Color.white;
+            Icon(4+i,new Rect(card.x+5,card.y+5,54,54));
+            GUI.color=Color.white;
+            Box(card.x+5,card.y+61,54,4,Track,2);
+            Box(card.x+5,card.y+61,54*state.Health/100,4,danger ? Red : Teal,2);
+            if(danger || member.Warming)
+            {
+                Box(card.xMax-14,card.y-3,20,20,danger?Red:Blue,10);
+                Label(new Rect(card.xMax-14,card.y-4,20,20),state.Dead?"×":danger?"!":"+",center,Panel);
+            }
+            if(!hover) continue;
+            var tip=new Rect(card.xMax+9,card.y,232,70);
+            Frame(tip,Rim);
+            string task=state.Dead ? "Погиб · R" : member.TaskName;
+            Label(new Rect(tip.x+12,tip.y+5,210,20),Names[4+i]+" · "+task,text,Amber);
+            Label(new Rect(tip.x+12,tip.y+26,210,19),$"Здоровье {Mathf.CeilToInt(state.Health)}   Голод {Mathf.FloorToInt(state.Hunger)}%",small,Ivory);
+            Label(new Rect(tip.x+12,tip.y+45,210,19),$"{state.Temperature:F1} °C"+(party.Joined ? "    Tab · Сменить героя" : ""),small,Blue);
+        }
     }
 
     void OnGUI()
     {
-        if(!motor.Selected || Event.current.type!=EventType.Repaint) return;
+        if(!motor || !motor.Selected || motor.Craft==null || Event.current.type!=EventType.Repaint) return;
         if(text==null)
         {
             text=new GUIStyle(GUI.skin.label){fontSize=15,fontStyle=FontStyle.Bold,alignment=TextAnchor.MiddleLeft,padding=new RectOffset()};
+            small=new GUIStyle(text){fontSize=13};
             number=new GUIStyle(text){alignment=TextAnchor.MiddleRight};
             center=new GUIStyle(text){alignment=TextAnchor.MiddleCenter,fontSize=14};
+            count=new GUIStyle(center){fontSize=18};
         }
         float scale=Scale;
         var previous=GUI.matrix;
         var tint=GUI.color;
         GUI.matrix=Matrix4x4.Scale(new Vector3(scale,scale,1));
         GUI.color=Color.white;
-        Box(15,15,265,141,new Color32(194,167,119,215),12);
-        Box(16,16,263,139,Panel,11);
-        Row(0,"Здоровье",Mathf.CeilToInt(stats.Health)+" / 100",stats.Health/100,Red);
-        Row(1,"Голод",Mathf.FloorToInt(stats.Hunger)+" %",stats.Hunger/100,stats.Hunger>=90?Red:Amber);
-        Row(2,"Температура",stats.Temperature.ToString("F1").Replace('.',',')+" °C",
-            Mathf.InverseLerp(VikingSurvival.Minimum,VikingSurvival.Normal,stats.Temperature),stats.AtFire?Amber:Blue);
-        string info=motor.Warming ? (motor.Walking ? "Идёт к костру" : "Греется до +15 °C")
-            : stats.AtFire ? "У костра    ·    В тепле"
-            : stats.Chilled ? "Переохлаждение! Ищи костёр" : stats.InSnow ? "Мороз    ·    Ты замерзаешь" : "";
-        if(!stats.Dead && info.Length>0)
-        {
-            Box(15,200,265,32,Panel,8);
-            Label(new Rect(15,200,265,32),info,center,stats.AtFire?Amber:Blue);
-        }
         var bag=motor.Supplies;
-        if(bag && !stats.Dead && stats.Hunger>=85)
-        {
-            float y=info.Length>0?238:200;
-            Box(15,y,265,32,Panel,8);
-            Label(new Rect(15,y,265,32),bag.Berries+bag.Rations>0 ? "Сильный голод! [E] Поесть" : "Сильный голод! Ищи ягоды",center,Amber);
-        }
+        var party=motor.Party;
+        var pointer=UnityEngine.InputSystem.Mouse.current;
+        var mouse=pointer!=null ? ScreenToHud(pointer.position.ReadValue()) : Vector2.negativeInfinity;
         if(bag && !stats.Dead)
         {
-            Box(15,162,265,32,Panel,8);
-            Label(new Rect(15,162,265,32),$"Пайки  {bag.Rations}    Ягоды  {bag.Berries}    [E] Поесть",center,Amber);
-            float y=Screen.height/scale-58;
-            Box(15,y,238,43,Panel,9);
-            Box(133,y+10,1,23,Track,0);
-            Label(new Rect(15,y,118,43),"Ветки   "+bag.Twigs,center,Amber);
-            Label(new Rect(134,y,119,43),"Камни   "+bag.Stones,center,Color.white);
+            Frame(Vitals,Rim);
+            string name=party && motor==party.Recruit ? "Эйрик" : "Викинг";
+            Label(new Rect(28,Vitals.y+5,96,23),name,text,Amber);
+            Label(new Rect(120,Vitals.y+5,156,23),motor.TaskName,number,Teal);
+            Box(28,Vitals.y+30,248,1,Track,0);
+            Row(0,"Здоровье",Mathf.CeilToInt(stats.Health)+" / 100",stats.Health/100,Red);
+            Row(1,"Голод",Mathf.FloorToInt(stats.Hunger)+" %",stats.Hunger/100,stats.Hunger>=90?Red:Amber);
+            Row(2,"Температура",stats.Temperature.ToString("F1").Replace('.',',')+" °C",
+                Mathf.InverseLerp(VikingSurvival.Minimum,VikingSurvival.Normal,stats.Temperature),stats.AtFire?Amber:Blue);
+            float y=Vitals.y;
             var work=motor.Harvest;
-            if(!motor.Warming && work!=null && work.Progress>0)
+            if(ProgressVisible) Strip(ref y,"Добыча",Ivory,work.Progress);
+            else if(HasMessage) Strip(ref y,bag.Notice,Ivory);
+            if(HasWeather)
             {
-                Box(15,y-39,238,34,Panel,7);
-                Label(new Rect(15,y-39,238,25),"Добыча",center,Color.white);
-                Box(25,y-14,218*work.Progress,4,Amber,2);
+                string info=motor.Warming ? (motor.Walking ? "Идёт к костру" : "Греется до +15 °C")
+                    : stats.AtFire ? "У костра    ·    В тепле"
+                    : stats.Chilled ? "Переохлаждение! Ищи костёр" : "Мороз    ·    Ты замерзаешь";
+                Strip(ref y,info,stats.AtFire?Amber:Blue);
             }
-            else if(Time.time<bag.NoticeUntil || bag.HasAxe || bag.HasPick || bag.HasHoe)
-            {
-                string tools=bag.HasAxe && bag.HasPick ? "Топор   ·   Кирка" : bag.HasAxe ? "Топор" : bag.HasPick ? "Кирка" : "";
-                if(bag.HasHoe) tools+=tools.Length>0 ? "   ·   Мотыга" : "Мотыга";
-                Box(15,y-34,238,29,Panel,7);
-                Label(new Rect(15,y-34,238,29),Time.time<bag.NoticeUntil?bag.Notice:tools,center,Color.white);
-            }
+            if(stats.Hunger>=85) Strip(ref y,bag.Berries+bag.Rations>0 ? "Сильный голод! [E] Поесть" : "Сильный голод! Ищи ягоды",Amber);
             if(work!=null && work.Hint!=null && work.Progress==0)
             {
                 var point=Camera.main.WorldToScreenPoint(work.LabelPoint);
@@ -173,28 +247,8 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Label(new Rect(w/2-155,h/2-32,310,26),"Ты погиб",center,Red);
             Label(new Rect(w/2-155,h/2+4,310,26),"[R] Возродиться",center,Color.white);
         }
-        var party=motor.Party;
         if(party && party.Joined)
         {
-            for(int i=0;i<2;i++)
-            {
-                var member=party.Member(i);
-                var state=party.Stats(i);
-                Rect card=party.Card(i);
-                var color=member.Selected ? Amber : Blue;
-                var name=i==0 ? "Викинг" : "Эйрик";
-                var task=state.Dead ? "Погиб" : member.TaskName;
-                Box(card.x,card.y,card.width,card.height,member.Selected ? Amber : Track,9);
-                Box(card.x+2,card.y+2,card.width-4,card.height-4,Panel,7);
-                Label(new Rect(card.x,card.y+3,card.width,22),name+" · "+task,center,color);
-                string status=state.Dead ? "Выбрать и нажать R" :
-                    $"HP {Mathf.CeilToInt(state.Health)}   Голод {Mathf.FloorToInt(state.Hunger)}%";
-                Label(new Rect(card.x,card.y+24,card.width,22),status,center,
-                    state.Dead || state.Chilled || state.Hunger>=85 ? Red : Color.white);
-            }
-            float mid=Screen.width/scale*.5f;
-            Box(mid-85,Screen.height/scale-94,170,24,Panel,7);
-            Label(new Rect(mid-85,Screen.height/scale-94,170,24),"Tab · Переключить",center,Amber);
             var point=Camera.main.WorldToScreenPoint(motor.transform.position+Vector3.up*2.35f);
             if(point.z>0 && !stats.Dead)
             {
@@ -209,6 +263,8 @@ public sealed class SurvivalDisplay : MonoBehaviour
             Box(r.x,r.y,r.width,r.height,Panel,8);
             Label(r,bag.Rations+bag.Berries>0 ? "ЛКМ · Спасти за 1 порцию еды" : "Без сознания · Нужна еда",center,Amber);
         }
+        if(party) DrawPortraits(party,mouse);
+        if(bag && !stats.Dead) DrawInventory(bag,mouse);
         GUI.matrix=previous;
         GUI.color=tint;
     }
