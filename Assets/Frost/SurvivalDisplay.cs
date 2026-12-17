@@ -132,13 +132,13 @@ public sealed class SurvivalDisplay : MonoBehaviour
                 Box(left,top,206,30,Panel,7);
                 Label(new Rect(left,top,206,30),work.Hint,center,Amber);
             }
-            if(motor.Hovered!=null)
+            if(motor.Hovered!=null && motor.Hovered.model)
             {
                 var pos=Camera.main.WorldToScreenPoint(motor.Hovered.Position);
                 float left=Mathf.Clamp(pos.x/scale-85,0,Screen.width/scale-170);
                 float top=Mathf.Max(0,(Screen.height-pos.y)/scale-61);
                 Box(left,top,170,30,Panel,7);
-                Label(new Rect(left,top,170,30),motor.Hovered.Name+"   ·   ЛКМ",center,Amber);
+                Label(new Rect(left,top,170,30),motor.Hovered.Available ? motor.Hovered.Name+"   ·   ЛКМ" : $"Ягоды через {motor.Hovered.bush.SecondsLeft} с",center,Amber);
             }
         }
         if(!stats.Dead) motor.Craft?.Draw();

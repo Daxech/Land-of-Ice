@@ -9,6 +9,8 @@ public sealed class GroundSupplies : MonoBehaviour
     {
         public Transform model;
         public Kind kind;
+        public BerryBush bush;
+        public bool Available => model && (kind!=Kind.Bush || (bush && bush.isActiveAndEnabled && bush.IsRipe));
         public string Name => kind==Kind.Bush ? "Ягоды" : kind==Kind.Twig ? "Ветка" : "Камень";
         public Vector3 Position => model.position;
     }
@@ -43,13 +45,22 @@ public sealed class GroundSupplies : MonoBehaviour
     readonly Dictionary<string,Material> palette = new();
     Transform group;
 
+    internal void RegisterBush(BerryBush bush)
+    {
+        items.Add(new Item{model=bush.transform,kind=Kind.Bush,bush=bush});
+    }
+
+    internal void UnregisterBush(BerryBush bush) => items.RemoveAll(item=>item.bush==bush);
+
     public void Populate(ValleyRoutes routes, Shader shader)
     {
         var twig=Resources.Load<GameObject>("Gather/Twig");
         var stone=Resources.Load<GameObject>("Gather/Pebble");
-        var bush=Resources.Load<GameObject>("Gather/BerryBush");
+        var bush=Resources.Load<BerryBush>("Plants/BerryBush");
+        foreach(var existing in FindObjectsByType<BerryBush>())
+            existing.Register(this);
         group=new GameObject("Ground supplies").transform;
-        foreach(string value in "Bark:6b341c Wood:b45a2a Straw:ffd58a Slate:364255 Granite:96a3b5 Pine:184526 Spruce:367233 Needle:6f9e38 Canvas:b00930 Sun:ff3141".Split(' '))
+        foreach(string value in "Bark:6b341c Wood:b45a2a Straw:ffd58a Slate:364255 Granite:96a3b5".Split(' '))
         {
             var pair=value.Split(':');
             ColorUtility.TryParseHtmlString("#"+pair[1],out var color);
@@ -73,7 +84,13 @@ public sealed class GroundSupplies : MonoBehaviour
             }
             if(kind==Kind.Bush && routes.Route(transform.position,hit.point)==null) return;
             var rotation=Quaternion.FromToRotation(Vector3.up,hit.normal)*Quaternion.Euler(0,rng.Next(180),0);
-            var go=Instantiate(kind==Kind.Bush?bush:kind==Kind.Twig?twig:stone,hit.point+hit.normal*.012f,rotation,group);
+            var position=hit.point+hit.normal*.012f;
+            if(kind==Kind.Bush)
+            {
+                Instantiate(bush,position,rotation,group);
+                return;
+            }
+            var go=Instantiate(kind==Kind.Twig?twig:stone,position,rotation,group);
             var renderer=go.GetComponentInChildren<MeshRenderer>();
             var slots=renderer.sharedMaterials;
             for(int i=0;i<slots.Length;i++) slots[i]=palette[slots[i].name];
@@ -164,11 +181,18 @@ public sealed class GroundSupplies : MonoBehaviour
 
     public void Collect(Item item)
     {
-        if((item.Position-transform.position).sqrMagnitude>1.44f || !items.Remove(item)) return;
-        if(item.kind==Kind.Bush) Berries+=2;
-        else if(item.kind==Kind.Twig) Twigs++;
+        if(!item.Available || (item.Position-transform.position).sqrMagnitude>1.44f) return;
+        if(item.kind==Kind.Bush)
+        {
+            if(!item.bush.TryHarvest()) return;
+            Berries+=2;
+            Notify("+2 порции ягод");
+            return;
+        }
+        if(!items.Remove(item)) return;
+        if(item.kind==Kind.Twig) Twigs++;
         else Stones++;
-        Notify(item.kind==Kind.Bush ? "+2 порции ягод" : "+1  "+item.Name);
+        Notify("+1  "+item.Name);
         Destroy(item.model.gameObject);
     }
 

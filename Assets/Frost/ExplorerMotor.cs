@@ -138,7 +138,7 @@ public class ExplorerMotor : MonoBehaviour
             Hovered=view.pixelRect.Contains(point) && !hud.Covers(point) ? Supplies.Pick(view,point) : null;
             Harvest.Hover(view,point,Hovered==null && view.pixelRect.Contains(point) && !hud.Covers(point));
             if(mouse.rightButton.wasPressedThisFrame) IssueOrder(point);
-            else if(mouse.leftButton.wasPressedThisFrame && Hovered!=null)
+            else if(mouse.leftButton.wasPressedThisFrame && Hovered!=null && Hovered.Available)
             {
                 var goal=Hovered.Position;
                 BeginRoute(routes.Route(transform.position,goal),goal,Hovered);
@@ -160,6 +160,7 @@ public class ExplorerMotor : MonoBehaviour
         Vector3 start=transform.position;
         Vector3 offset=Vector3.zero;
         float bend=0;
+        if(pending!=null && !pending.Available) Stop();
         if(pending!=null && (pending.Position-start).sqrMagnitude<.81f)
         {
             corners=null;
